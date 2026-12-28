@@ -1,0 +1,347 @@
+\section{Causal states, attention observability, and chunk recurrence}
+\label{sec:causal-state}
+
+\subsection{The architectural object and its precise scope}
+
+A standard autoregressive Transformer stores separate layer-indexed historical
+keys and values. LastKV replaces older completed histories by shared deep
+keys and values, while retaining layer-local states of the previous chunk
+for a learned boundary blend. The authors describe three distinct construction
+modes (direct reuse, shared projection of the final hidden state, and
+receiver-specific projection of that state), and the directly released
+language inference implementation uses direct reuse. See the author
+\href{https://zefancai.com/en/blog/lastkv/}{technical note}, the
+\href{https://zefancai.com/LastKV.github.io/}{project page}, and the actual
+\href{https://github.com/Zefan-Cai/LastKV/blob/main/llm/src/lastkv/llm/modeling.py}{inference code}.
+The official paper PDF link and OpenReview PDF were not directly retrievable
+during our audit; we do not claim to have inspected inaccessible review
+material. The publicly accessible author equation and actual code, not
+third-party benchmark summaries, define the object studied below.
+
+For direct reuse, denote by $X_{j,\ell}$ the output hidden state of block
+$\ell$ of chunk $j$, and let $X_{j,0}$ be its input embeddings. The local
+pair $B_{j,\ell}=(K_{j,\ell},V_{j,\ell})$ is computed from the block input
+$X_{j,\ell-1}$ (after the appropriate normalizations and position-dependent
+maps). Let $D_j=B_{j,L}$. Older completed chunks contribute $D_i$; the
+previous chunk contributes a per-head blend
+\[
+ \widetilde B_{j-1,\ell}
+ =\alpha_\ell D_{j-1}+(1-\alpha_\ell)B_{j-1,\ell}.
+\]
+The released inference code optionally rescales the deep values per head
+before this blend. This extra known linear map can be incorporated into
+the receiver-specific read map. The current chunk uses its own causally
+masked local pair $B_{j,\ell}$.
+
+If $J$ full chunks have completed and the current chunk contains $r<C$
+tokens, then $T=JC+r$. The ideal logically deduplicated count of persistent
+KV positions is
+\[
+  JC+(L-1)C\mathbf1_{J>0}+Lr .
+\]
+At a completed chunk boundary $r=0$ this agrees with the authors'
+$T+(L-1)C$ formula. With equal KV widths, comparing it against $LT$
+gives asymptotic storage ratio $1/L$, not a constant total memory bound.
+The factor counts logical persistent KV positions, not parameters,
+activations, temporary attention buffers, or training storage. In the
+released Python implementation, the helper \texttt{\_append} returns the
+original current allocation only for an empty old tensor and otherwise
+concatenates with \texttt{torch.cat}. At a completed boundary the code
+also retains \texttt{previous=current}. Consequently after two or more
+completed chunks this specific implementation may physically retain a
+separate copy of the final-layer previous chunk in addition to its slice
+of \texttt{deep}; its physical allocation is then $JC+LC+Lr$ KV positions.
+The ideal count removes that redundant copy. Beam reordering can further
+change allocation aliasing. This implementation observation concerns the
+directly read Python reference, not every optimized serving backend or the
+authors' reported hardware measurements.
+
+\subsection{Canonical causal-state equivalence}
+
+Let $\mathcal H$ be a set of admissible finite histories of a deterministic
+causal operator. Future inputs may depend on elapsed time; include the
+position clock in the state or restrict comparisons to a common history
+length. For a history $h$ and admissible finite continuation $u$, let
+$\mathcal O(h;u)$ denote its complete output sequence during that
+continuation. Define
+\[
+ h\sim h'\quad\Longleftrightarrow\quad
+ \mathcal O(h;u)=\mathcal O(h';u)
+ \quad\text{for every admissible continuation }u .
+\]
+For histories with different sets of admissible continuations require
+equality of those sets as well.
+
+\begin{proposition}[Canonical minimal causal state]
+The quotient $\mathcal H/{\sim}$ is an exact state representation. Every
+other exact deterministic state representation $S(h)$ separates distinct
+equivalence classes: $S(h)=S(h')$ implies $h\sim h'$.
+\end{proposition}
+\begin{proof}
+If $h\sim h'$, appending a common next input produces the same immediate
+output. For any later continuation $v$, the outputs from $hu$ and $h'u$
+are the suffixes of the outputs from $h$ and $h'$ under $uv$, hence coincide.
+Thus the quotient admits a well-defined deterministic update and readout.
+If another exact deterministic representation assigns the same state to
+two histories, repeated application of its readout and update gives
+identical outputs on every common continuation. This proves the
+separation claim.
+\end{proof}
+
+This is a set-theoretic minimality property (the causal analogue of
+behavioral equivalence), not in itself a positive-dimensional memory
+bound. Different classes may still be encoded into one real by a
+discontinuous infinite-precision map. Nor does equality of a marginal
+output distribution imply causal equivalence. An almost-everywhere,
+finite-precision or approximate representation problem requires its own
+quantifiers and topology.
+
+A causal update is compositional in \emph{input strings}: the transition maps obey $U_{uv}=U_v\circ U_u$. But an arbitrary minimal causal state quotient is not necessarily a monoid with a binary concatenation of two state summaries. For a counterexample use a two-state automaton with initial state $0$, output equal to its updated state, input letter $a$ acting identically, $b$ resetting to $0$, and $c$ resetting to $1$. The histories $a,b$ are continuation-equivalent, but $ca$ and $cb$ lead to different states. Thus the right congruence need not be a left congruence; an associative summary-merge operation requires additional structure. For a KV count/value-sum measure the associative operation is just measure addition. The distinction prevents an unsupported inference from general incremental decoding to a parallel scan algorithm.
+
+\subsection{Exact isolated-attention equivalence and an active probe}
+
+For a single head, absorb the usual score scaling into the query and
+consider an arbitrary finite key--value multiset $H=((k_i,v_i))_{i=1}^n$
+with $k_i\in\mathbb R^a$, $v_i\in\mathbb R^b$, and $a,b\ge1$. Define its
+count measure and first-value measure
+\[
+ \mu_H=\sum_i\delta_{k_i},\qquad
+ \nu_H=\sum_i v_i\delta_{k_i},
+ \quad Z_H(q)=\sum_i e^{q\cdot k_i},
+ \quad Y_H(q)=\sum_i e^{q\cdot k_i}v_i .
+\]
+The isolated attention response is $A_H=Y_H/Z_H$ for $n>0$.
+
+\begin{lemma}[Uniqueness of finite exponential polynomials]
+For distinct $p_j\in\mathbb R^a$, if
+$\sum_j e^{p_j\cdot q}(c_j+L_jq)=0$ on a nonempty open query set,
+then all constants $c_j$ and linear maps $L_j$ vanish.
+\end{lemma}
+\begin{proof}
+Real analyticity extends the equality to the full connected query
+space. Restrict to lines $q=tu$ for $u$ in the open set where the
+$p_j\cdot u$ are pairwise distinct. As $t\to+\infty$, divide by the
+largest exponential. The remaining affine polynomial must vanish:
+every smaller exponential times its affine polynomial tends to zero.
+Induct on the number of exponents. This gives $c_j=0$ and $L_ju=0$
+on an open set of $u$, hence $L_j=0$. The argument works coordinatewise
+for vector coefficients.
+\end{proof}
+
+\begin{theorem}[Passive and active attention observability]
+Two nonempty histories have the same isolated attention response on a
+nonempty open query set if and only if
+\[
+ \nu_H*\mu_{H'}=\nu_{H'}*\mu_H .
+\]
+By contrast, suppose one may append a single known sentinel key $s$
+with either one of two known distinct values $t_0,t_1$, and query the
+extended attention on a nonempty open set. Then equality of all such
+responses is equivalent to
+\[
+ (\mu_H,\nu_H)=(\mu_{H'},\nu_{H'}).
+\]
+\end{theorem}
+\begin{proof}
+For isolated responses, cross multiplication gives
+$Y_HZ_{H'}=Y_{H'}Z_H$, precisely equality of the Laplace transforms
+of the stated convolution measures. The preceding lemma proves
+uniqueness. For an appended sentinel, write $s_q=e^{q\cdot s}>0$.
+The two responses differ by
+\[
+ A_{H\sqcup\{(s,t_1)\}}(q)-A_{H\sqcup\{(s,t_0)\}}(q)
+ =\frac{s_q}{Z_H(q)+s_q}(t_1-t_0).
+\]
+Since $t_1-t_0\ne0$, equality of both responses determines $Z_H(q)$;
+either response then determines $Y_H(q)$. Uniqueness of finite
+exponential sums gives the two measures. Conversely these measures
+determine every appended response. They also update additively upon
+appending new pairs.
+\end{proof}
+
+Full pair-measure reconstruction is false even in the active setting:
+two pairs at the same key with scalar values $0,2$ give the same
+observables as two pairs at that key both with value $1$. Also isolated
+attention is invariant under common key translation and duplication
+of the whole history; arbitrary constant values make it independent
+of the keys. Even different key sets with the same cardinality can
+share isolated responses. For example, replace
+$H$ by $\{(k_i+s_j,v_i):i,j\}$ for a finite multiset of shifts $s_j$.
+Both $Y$ and $Z$ multiply by the same positive exponential factor,
+so the response is unchanged. Taking two distinct shift multisets
+of equal cardinality produces non-translation passive collisions at
+the same history length.
+
+\subsection{Sharp real-state dimension for generic KV histories}
+
+\begin{theorem}[Active probes require the full generic distinct-key dimension]
+Consider all length-$n$ histories whose keys are strictly ordered by
+their first coordinate. Suppose $E$ is a continuous encoder into
+$\mathbb R^D$ that allows exact active attention observability as in
+the preceding theorem, with arbitrary decoder. Then
+\[
+ D\ge n(a+b).
+\]
+This bound is attained by storing the keys and values.
+\end{theorem}
+\begin{proof}
+The strictly ordered distinct-key histories form a nonempty open
+subset of $\mathbb R^{n(a+b)}$. The active theorem shows that the
+encoder must be injective there: equality of states implies equality
+of the count and value measures, and the fixed order uniquely matches
+their distinct atoms. A continuous injection of an open subset of
+$\mathbb R^p$ into $\mathbb R^D$ with $D<p$ is impossible. Indeed,
+compose with the coordinate inclusion $\mathbb R^D\hookrightarrow
+\mathbb R^p$ and apply Brouwer's invariance of domain; the image would
+have to be open despite lying in a proper linear subspace.
+\end{proof}
+
+The following stronger passive theorem shows that access to a sentinel
+is not necessary for nearly the full generic dimension.
+
+\begin{theorem}[Sharp generic passive-attention dimension]
+Let $n\ge1$. Every continuous state encoder of arbitrary length-$n$
+KV histories enabling their exact isolated attention responses on a
+nonempty open set of queries requires
+\[
+ \boxed{D\ge(n-1)a+nb.}
+\]
+This dimension is sufficient: store $k_2-k_1,\ldots,k_n-k_1$ and
+all values. The lower bound holds already on a small open chart of
+generic KV histories with $k_1=0$.
+\end{theorem}
+\begin{proof}
+Choose keys for which all unordered pair sums $k_i+k_j$, $i\le j$,
+are distinct, and pairwise distinct values. Such choices form a
+nonempty open set; for $n\ge2$ choose keys along the first coordinate
+with first coordinates $0,1,3,\ldots,3^{n-2}$.
+For $n=1$ choose the single key $0$. The base-$3$ representation of each pair sum is unique. Generic
+pairwise distinct values exist in any positive value dimension.
+
+Let $\delta k_i,\delta v_i$ be a tangent vector. Differentiating
+$A=Y/Z$ and grouping the double sum by unordered pairs gives
+\[
+\begin{split}
+ Z(q)^2\delta A(q)={}&
+ \sum_i e^{2q\cdot k_i}\delta v_i\;+
+ \sum_{i<j}e^{q\cdot(k_i+k_j)}
+ \bigl[\delta v_i+\delta v_j\\
+ &\hspace{28mm}
+ +(q\cdot(\delta k_i-\delta k_j))(v_i-v_j)\bigr].
+\end{split}
+\]
+By the finite exponential-polynomial lemma, if $\delta A$ vanishes
+on the query set then every $\delta v_i=0$ and
+$\delta k_i=\delta k_j$ for all $i,j$, using $v_i\ne v_j$.
+The derivative kernel is exactly common key translation.
+On the gauge-fixed chart $k_1=0$ the derivative is injective.
+
+A finite collection of evaluations of the response at queries in the
+open set already has injective derivative at this point: coordinate
+evaluation linear functionals separate the finite-dimensional tangent
+space, so choose a spanning finite subcollection. Select
+$(n-1)a+nb$ of these scalar components with invertible derivative.
+The inverse function theorem gives a smaller open chart on which
+this finite evaluation map is injective. Consequently an exact
+state encoder must be injective there. Invariance of domain now
+gives the asserted lower bound. Sufficiency follows from the common
+key-translation invariance.
+\end{proof}
+
+Both bounds concern worst-case arbitrary continuously varying keys
+and values, an exact decoder, and the indicated query interface.
+They do not by themselves bound a model trained on a discrete text
+corpus: projected and normalized keys, shared hidden states,
+position-dependent constraints and accessible queries may restrict the
+reachable state to a much smaller subset. The active probe is a
+mathematical intervention, not a claim that any fixed released model
+can independently choose two arbitrary sentinel values while keeping
+its key and query unchanged. These restrictions are essential to
+the theorem's correct use.
+
+\begin{corollary}[Independent layer and head chart]
+For a product of independently varying length-$n_j$ distinct-key charts, each endowed with separately observable active head responses with key/value dimensions $a_j,b_j$, a continuous joint encoder into Euclidean state space requires dimension at least $\sum_j n_j(a_j+b_j)$, attained by concatenating the separate caches. Under isolated passive probes on each chart the corresponding sharp uniform dimension is $\sum_j[(n_j-1)a_j+n_jb_j]$.
+\end{corollary}
+\begin{proof}
+The active encoder must be injective on the product of the strictly ordered open charts by the active theorem. For passive probes use the product of locally injective gauge-fixed finite-evaluation charts. In either case invariance of domain gives the sum and the separate storage constructions give equality. In a full $L$-layer $H_{\rm kv}$-head family with $T$ old tokens per head, equal $a_j=d_k,b_j=d_v$ and independently realizable charts this yields $LT H_{\rm kv}(d_k+d_v)$ active coordinates. Actual trained model histories need not form that product: where head/layer state is dependent or queries are restricted, apply the continuation quotient instead.
+\end{proof}
+
+\begin{corollary}[Local robust dimension and bit cost]
+On some closed Euclidean ball of radius $\rho>0$ in the gauge-fixed passive chart, there are finitely many scalar attention evaluations $F$ and a constant $c>0$ such that
+\[
+ \|F(x)-F(y)\|\ge c\|x-y\|.
+\]
+Writing $p=(n-1)a+nb$, any continuous encoder into $\mathbb R^r$, $r<p$, and arbitrary decoder for $F$ has uniform error at least $c\rho$. For a finite code of $M$ states attaining uniform error $\epsilon>0$, necessarily $M\ge(c\rho/(2\epsilon))^p$; in particular the fixed-bit cost is at least $p\log_2(c\rho/(2\epsilon))$. These are local, task-specific constants, not a dimension-uniform streaming bound.
+\end{corollary}
+\begin{proof}
+For the selected square coordinate evaluation map in the proof above, let $J_0$ be its invertible derivative at the chart center and shrink the ball until $\|DF-J_0\|\le \sigma_{\min}(J_0)/2=c$. Integrating along segments yields the lower bound. For a continuous lower-dimensional encoder, Borsuk--Ulam on the boundary sphere gives antipodes sharing a state. Their output separation is at least $2c\rho$, so one reconstruction error is at least $c\rho$. In a finite code each fiber of uniform output error $\epsilon$ has diameter at most $2\epsilon/c$. Taking one representative per nonempty fiber covers the original ball with $M$ balls of radius $2\epsilon/c$, and comparing volumes gives the count without a measurability assumption on the fibers.
+\end{proof}
+
+\subsection{Chunk recurrence: graph depth versus sequential task hardness}
+
+Distinguish a scheduled chunk step from a path in the architectural
+dependency graph. Contract each full block to one node and retain an
+input node $X_{j,0}$. For direct reuse, the shared read at any subsequent
+block includes an edge from $X_{i,L-1}$, because $D_i$ is projected from
+the input to the last block, not from its output. Previous-chunk local
+blend edges come from $X_{i,\ell-1}$. Define graph depth as the number
+of block nodes on a longest directed path, excluding the embedding
+nodes and counting projections inside the associated block.
+
+\begin{proposition}[Exact dependency-path count in the contracted graph]
+On $J\ge1$ chunks and $L\ge1$ blocks, the standard per-layer historical
+KV graph has depth $L$. The direct-reuse LastKV graph with all older
+history edges admitted has depth
+\[
+ J(L-1)+1.
+\]
+If the shared state is instead projected from the final output
+$X_{i,L}$, the corresponding graph can have depth $JL$.
+\end{proposition}
+\begin{proof}
+In the standard graph each edge to a block at level $\ell$ comes
+from level $\ell-1$, in the same or an earlier chunk. Thus no path
+contains more than $L$ block nodes and one vertical path attains $L$.
+
+For direct reuse, level $L$ nodes have no outgoing historical
+edges: the deepest stored pair depends on level $L-1$. Therefore
+every traversed chunk except the final one contributes at most
+$L-1$ block nodes. The final chunk contributes at most $L$, yielding
+$J(L-1)+1$. A path goes vertically to level $L-1$ in each successive
+chunk, takes its deep-history edge to level $1$ in the next chunk,
+and finally descends to level $L$ in the last chunk. This attains
+the bound for $L>1$. When $L=1$, all historical edges originate at
+input nodes and depth is one. When the previous shared state instead
+depends on the final output, the same path can traverse all $L$ blocks
+in every chunk, attaining $JL$.
+\end{proof}
+
+The declared chunk-loop schedule processes $J$ chunks one after
+another, each with ordinary within-chunk parallelism. But a longest
+architectural graph path is not a lower bound on the circuit depth
+of the represented function under arbitrary alternative algorithms.
+Weights can zero every history edge, residual blocks can be identity,
+and repeated linear transitions can sometimes be evaluated by parallel
+prefix or matrix powering. For example, a recurrence $s_{j+1}=s_j+x_j$
+has $J$ sequential update edges in its direct implementation, but
+associative parallel prefix computes every state in logarithmic
+depth. Similarly, the presence of a gradient route does not imply
+a nonzero gradient for all inputs and weights, or better conditioning.
+
+The useful certified structural statement is thus a tradeoff:
+the direct-reuse architecture reduces logically deduplicated layer
+multiplicity of persistent historical KV and creates new dependency
+paths across chunks. The generic observability bounds show why this
+does not amount to length-independent exact memory, nor to an
+unconditional expressivity or computational-hardness separation.
+
+\subsection{An actual separation under an explicit adaptive-oracle access rule}
+Dependency depth can be converted into genuine task hardness under a stated access model. Let $f_1,\ldots,f_D:[N]\to[N]$ be arbitrary black-box functions and an input $x_0$ known. A deterministic procedure has $R$ rounds of parallel function evaluations, with at most $Q$ queries in total; all inputs of a round are selected before its answers. It must output $x_D=f_D(\cdots f_1(x_0))$. No other representation of the tables is accessible.
+
+\begin{proposition}[Sequential-composition oracle ceiling]\label{prop:oracle}
+If $N>Q+2$ and $R<D$, no such procedure is exact on all oracle tables. With $D$ rounds and $D$ queries exact computation is possible.
+\end{proposition}
+\begin{proof}
+Answer adaptively while keeping a consistent partial table for each oracle. Initially the path prefix of known values ends at $x_0$. At each round, if the next unknown path edge $f_i(x_{i-1})$ is queried, assign its value $x_i$ outside the set of inputs to $f_{i+1}$ already queried, including the current round. This set has size at most $Q$. (For $i=D$ choose any value.) Assign all other still-unassigned queried entries arbitrarily and keep previous answers fixed. If the next edge is not queried, assign all queried entries arbitrarily. By induction the known path advances by at most one edge per round: the chosen value was not queried at its successor oracle in that or earlier rounds. If $R<D$, the transcript therefore leaves a path edge unknown. Complete the remaining path by choosing unqueried inputs for each successor oracle; at the final still-unassigned edge choose two different outputs, extending the same transcript. The procedure returns the same result on these two completions and fails one. The converse simply follows the path, querying one edge each round.
+\end{proof}
+If one stipulates a block interface permitting one adaptive oracle round per block, a single chunk offers only $L$ rounds. A depth-feedback graph may offer $J(L-1)+1$ or $JL$ such rounds along a path, and the sequential algorithm attains that path budget with a single register storing the current index. Thus the exact separation for this access model is real and independent of optimizer or training. It does not transfer automatically to explicit finite tables loaded as input: an ordinary attention block can read many entries in parallel, and sufficiently many queries or processors can precompute composites. In particular this is not a proof that arbitrary fixed-depth real-weight softmax transformers cannot solve nonsolvable group words or pointer chasing. Such claims require their own width, precision, locality and computation assumptions, as in the cited communication-lower-bound literature.

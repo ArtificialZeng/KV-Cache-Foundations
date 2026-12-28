@@ -1,0 +1,74 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.92in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools,booktabs,graphicx,xcolor,hyperref}
+\hypersetup{pdftitle={The Mathematical Limits of KV-Cached Causal Attention},pdfauthor={Zijian Zeng},colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black}
+\setlength{\emergencystretch}{2em}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\norm}[1]{\left\lVert#1\right\rVert}
+\title{\textbf{The Mathematical Limits of KV-Cached Causal Attention}\\[5pt]
+\large Study I: observable states, depth sharing, archival capacity and robust recurrence}
+\author{Zijian Zeng\\[4pt]
+\parbox{0.9\linewidth}{\centering\small PhD in Computer Science, Institute of Computer Science and Digital Innovation, UCSI University, Kuala Lumpur, 56000, MALAYSIA}\\[3pt]
+\small ORCID: \href{https://orcid.org/0000-0002-6038-5155}{0000-0002-6038-5155}\\
+\small \href{mailto:ShawnZengAI@outlook.com}{ShawnZengAI@outlook.com}}
+\date{28 December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+A causal cache is an information interface, not a guarantee that every future use of history survives compression. We characterize exact passive softmax observability by a convolution identity for key counts and value sums. A pair of anchored append probes identifies these measures; continuous exact encoders require $n(d_k+d_v)$ real coordinates on the free distinct-key chart. Without append probes the sharp generic dimension is $(n-1)d_k+nd_v$, proved by the derivative rank of a finite attention evaluation map modulo key translation. A local robust version gives a positive uniform-error floor and a logarithmic finite-bit cost. We establish a sharp nonlinear multi-view width law, exact finite-bit random-access bounds and ordinary softmax witness families, differentiating the geometry of shared keys and values from the information content of their latent state. In a separate predictive--archive model, every optimal finite-state mean-square predictor forgets an independent archive, and a Gaussian block-coding frontier quantifies the tradeoff. We derive an exact seam-energy floor, a counterexample doubling attention Jensen--Shannon distortion under midpoint blending, and the precise post-rotary normalization commutator. Bounded logits impose an exact needle-mass threshold and a sharp robust readout price. A collective-read spectral budget further forces growing inverse conditioning even when all historical values are retained, with a Hadamard construction achieving the order and an exact finite-size tight-frame attainment law. Finally, LastKV's contracted direct-reuse graph has path depth $J(L-1)+1$, not $JL$; we distinguish graph reachability, oracle round complexity and nonnormal credit transport. These results are training-, optimizer- and data-independent within their explicit interfaces. They do not claim universal failure of any trained checkpoint or priority over known streaming-attention or complexity results.
+\end{abstract}
+\noindent\textit{Status.} Research manuscript for independent review. Analytic proofs and executable finite supporting checks; not peer-reviewed and not a certified historical-priority or prize-level claim.
+
+\clearpage
+\tableofcontents
+\clearpage
+\section*{Introduction: what must a memory preserve?}
+A memory mechanism can reduce data movement without reducing the number of mathematically distinguishable histories that must be served. The fundamental question is not whether a last-layer cache is always good or always bad, but which response family factors through which state, at what precision, and with what readout condition number. Minsky and Papert's \emph{Perceptrons} \cite{perceptrons} is a methodological benchmark: specify the mathematical class and prove sharp positive and negative results. The analogy is not a claim of comparable historical impact.
+
+LastKV \cite{lastkv} compresses the layer axis of historical attention by exposing deep representations from completed chunks to future layers. In the direct reuse variant the archived objects are the last attention block's projected, position-transformed keys and values, not necessarily the last post-MLP hidden states. The other variants project deep hidden states with common or receiving-layer-dependent maps. In the ideal equal-width, deduplicated layout the logical cache ratio is $1/L+(1-1/L)C/T$ at completed boundaries. An append-only growing memory is unlike a fixed-state recurrent model. Attention sharing can preserve separate receiving-layer query normalizations, unlike fusing those normalizers. Earlier Feedback Transformer \cite{feedback}, YOCO \cite{yoco}, CLA \cite{cla}, MLA \cite{mla}, GQA \cite{gqa}, and token-axis compression methods \cite{snapkv,swa,hy,kivi,minicache} are important antecedents. Fixed-state alternatives include Mamba-2, DeltaNet and LaCT \cite{mamba,delta,lact}.
+
+Computational separations and upper bounds \cite{sanford,peng,merrill,svete,jelassi,bhatt,wang} carry explicit width, precision and access assumptions. Recurrence comparators \cite{temporal,full,utt,sharedlocal,looped} likewise precede or complement the specific LastKV design. Existing compression barriers \cite{haris,kochet,chenstream,risk} already give powerful single-stream impossibility and approximation results. Usami et al.\ \cite{fusion} prove exponential atom costs for fusing independently normalized heads, explicitly distinguished from KV sharing. The contribution investigated here is a different interface: exact attention-response observability, simultaneous receiving-layer capacity, prediction versus archive, and robustness of reading a shared memory. Bounded influence and normalization exceptions are also prior \cite{hahn,chiang}. Many tools are classical (behavioral equivalence, exponential-polynomial uniqueness, invariance of domain, Borsuk--Ulam, Fano, Gaussian rate--distortion, and matrix perturbation; see \cite{shannon,cover,pinkus,matousek}). We claim the precise laws and constructions proved below, not priority for those tools.
+
+\paragraph{Principal questions and answers.}
+\begin{center}\small
+\begin{tabular}{p{.24\linewidth}p{.67\linewidth}}
+\toprule
+Question & Precise answer\\\midrule
+When is a cache exact? & Fibers of state must refine continuation-equivalence classes. For an isolated attention head, equality is a cross-convolution identity, not raw KV equality.\\
+How much history? & Free distinct-key charts have sharp continuous dimensions, and independently requested old symbols have finite-state entropy costs.\\
+Can sharing be lossless? & Yes, if joint observable rank and information fit the shared state. No, in the explicit independent-view families when they exceed it.\\
+Why recurrence? & Deep-to-shallow paths grow with chunks. Actual task complexity needs an additional computational model.\\
+What changes at seams? & Endpoint energy cannot disappear under blending; attention or output divergence may vanish or grow.\\
+How well can we read? & Exact bounded-logit mass and multi-probe spectral bounds; amplification, precision, other heads and side channels must be counted.\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Primary-source scope.} We inspected the authors' public technical note, project page, and pinned inference and training code. The supplied paper PDF and direct OpenReview PDF were not retrievable in this audit; we therefore do not attribute text or equation numbers to that unseen PDF. The project page cites a COLM 2026 workshop version and the author's December technical page refers to ICLR 2027. No independent final acceptance status is asserted. Empirical numbers in the report are author-reported, not reproduced checkpoint results. All proofs use specifications stated in the text, independent of those empirical results.
+
+\input{ch1.tex}
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{resource_depth.pdf}
+\caption{Ideal distinct-KV accounting and contracted architectural path length. This illustration depicts equations, not measured throughput or a complexity lower bound.}\end{figure}
+\input{ch2.tex}
+\input{ch3.tex}
+\input{ch4.tex}
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{seam_observability.pdf}
+\caption{The Euclidean seam energy is halved by the midpoint, while the three-position countermodel's total attention Jensen--Shannon divergence approaches twice the direct transition.}\end{figure}
+\input{ch5.tex}
+\input{ch6.tex}
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{capacity_conditioning.pdf}
+\caption{Analytic capacity and readout frontiers. Left: an independent Gaussian predictor and bit archive. Right: lower and constructive inverse-conditioning curves for collective fixed attention reads.}\end{figure}
+
+\section*{Open boundaries and research program}
+The natural follow-up is not another isolated worst-case benchmark. It is a theory of reachable KV manifolds generated by actual attention blocks: (i) quantify the dimension and stability of the joint layer-view map under constrained weights and context, (ii) estimate the minimal causal quotient with finite precision and layer-specific query policies, (iii) determine optimal compression of a shared normalizer-preserving read interface under bounded queries, and (iv) prove meaningful lower bounds for actual recursive transformer families under explicit processor, width and precision limits. A new structural claim must survive the countermodels of this study and the query-distribution-dependent approximation literature. In the present work these are directions, not completed theorems.
+
+\input{references.tex}
+\end{document}

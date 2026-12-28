@@ -1,0 +1,61 @@
+\section{A joint capacity--conditioning frontier}\label{sec:frontier}
+The previous chapters identify three different bottlenecks: the distinguishability of old histories, the amount of information crossing a cut, and the condition number of reading it. None determines the other two. Here we derive a quantitative collective-read boundary, rather than assuming that a small single-needle probability is itself a task impossibility.
+
+Consider $n\ge2$ old scalar values $x=(x_1,\ldots,x_n)$, fixed keys, and $m$ fixed attention probes. Their logits are independent of $x$. Let $P=I-\mathbf1\mathbf1^\top/n$ and let $A\in\mathbb R^{m\times n}$ be the row-stochastic positive attention matrix; the outputs are $Ax$. Suppose in each row the maximum logit minus its minimum is at most $\log \kappa$, $\kappa\ge1$. This is a bounded-logit condition, not a restriction on the dimension of the keys. We work with the mean-zero space $V=\mathbf1^\perp$ of dimension $n-1$; errors in common value offsets are not counted.
+
+\begin{theorem}[Collective read spectral budget]\label{thm:read-budget}
+Every such attention operator obeys
+\[
+ \|AP\|_F^2\le \frac{m}{n}\frac{(\kappa-1)^2}{4\kappa}.
+\]
+If $s_j$ are the singular values of $A|_V$, then for any $\tau>0$,
+\[
+ \#\{j:s_j\ge\tau\}\le\frac{m(\kappa-1)^2}{4\kappa n\tau^2}.
+\]
+In particular a $K$-Lipschitz decoder recovering every $x\in V$ of norm at most one exactly must satisfy
+\[
+ K\ge\frac{2\sqrt\kappa}{\kappa-1}\sqrt{\frac{n(n-1)}m},
+\]
+with impossibility if $m<n-1$ or $\kappa=1$. For arbitrary decoders under adversarial read noise of Euclidean radius $\eta$, if $\eta\ge\frac{\kappa-1}{2\sqrt\kappa}\sqrt{m/[n(n-1)]}$, the worst-case error on the unit ball of $V$ is at least one.
+\end{theorem}
+\begin{proof}
+For any row probability vector $p$, write $p_i=z_i/\sum_jz_j$ with $1\le z_i\le\kappa$, and $u=n^{-1}\sum_i z_i$. Since $(z_i-1)(\kappa-z_i)\ge0$, we have
+\[
+ n\sum_i p_i^2\le ((\kappa+1)u-\kappa)/u^2
+ \le (\kappa+1)^2/(4\kappa).
+\]
+The last inequality follows by completing the square, with equality at $u=2\kappa/(\kappa+1)$. Subtract $1/n$ from $\|p\|^2$ to get the squared row norm after centering and sum over all rows. Frobenius norm is the sum of squared singular values. If recovery is exact then along every unit direction $v\in V$,
+$2=\|v-(-v)\|\le K\|Av-A(-v)\|=2K\|Av\|$.
+A smallest singular value is at most the square root of the average of $n-1$ squared singular values. For noise, take a minimizing unit $v$ and observe that $Av$ and $-Av$ can both be perturbed to zero with radius $\|Av\|$. A decoder gives the same answer and must err by at least one on one of the two inputs.
+\end{proof}
+
+For $\kappa>1$ the spectral budget has equality when each row has exactly $n/(\kappa+1)$ high entries and all others low (when this number is integral). Repeating such rows suffices for equality of the budget but not for well-conditioned recovery. The following independent construction proves that the order of the inverse-conditioning requirement is real and not a single-needle artifact.
+
+\begin{proposition}[Balanced collective-read attainment]
+For $n=2^j\ge2$, $m=n-1$, and $\kappa>1$, let $h_1,\ldots,h_m$ be the nonconstant rows of the Sylvester Hadamard matrix, built recursively from $(1)$ by $H\mapsto\left(\begin{smallmatrix}H&H\\H&-H\end{smallmatrix}\right)$. Put $\alpha=(\kappa-1)/(\kappa+1)$ and $A_{it}=(1+\alpha h_{it})/n$. Then $A$ is realized by dot-product softmax with finite logits of range $\log\kappa$. On $V$, all singular values equal $\alpha/\sqrt n$, and the sharp Euclidean Lipschitz inverse norm is $\sqrt n/\alpha$.
+\end{proposition}
+\begin{proof}
+The nonconstant rows sum to zero and their Gram matrix is $nI_m$ by the recursion. Thus $AP$ has rows $\alpha h_i/n$, orthogonal with common norm $\alpha/\sqrt n$. Each row's two probabilities have ratio $\kappa$, so choose logits $\log(1+\alpha h_{it})$; subtract their common midpoint and realize the resulting sign-logits using public keys $e_t$ and corresponding query vectors, absorbing attention scaling into the queries. The inverse given by the transpose scaled by $n/\alpha^2$ is exact on $V$ and has the stated norm. No bounded query norm independent of $n$ is asserted for this realization.
+\end{proof}
+
+The ratio of this construction's inverse norm to the universal lower bound at $m=n-1$ is $(\kappa+1)/(2\sqrt\kappa)$. Hence for fixed $\kappa>1$ the $\sqrt n$ rate is sharp (within this constant); as $\kappa\downarrow1$ the constant tends to one. For $n>2$ a single prescribed query cannot recover $V$; multiple probes can recover algebraically even at fixed logit range, but not at uniform conditioning. This is different from demanding $1-\varepsilon$ mass on one selected value, which requires a range growing like $\log n$ (Section~\ref{sec:length}). The collective bound only concerns a fixed linear read operator, not adaptive content-dependent queries, arbitrary nonlinear residual paths, or direct access to stored keys.
+
+\begin{theorem}[Exact finite-size row budget and tight-frame attainment]\label{thm:discrete-row}
+For $n\ge2$ and $\kappa>1$ define
+\[
+ B_n(\kappa)=\max_{j\in\{\lfloor n/(\kappa+1)\rfloor,\lceil n/(\kappa+1)\rceil\}}
+ \frac{j(n-j)(\kappa-1)^2}{n[n+j(\kappa-1)]^2}.
+\]
+The largest possible squared centered row norm is exactly $B_n(\kappa)$. Therefore $\|AP\|_F^2\le mB_n(\kappa)$. For $m=\binom nk$ where $k$ attains the maximum (or an integer multiple of this $m$), the upper budget is attainable by positive softmax rows whose singular values on $V$ are all $\sqrt{mB_n(\kappa)/(n-1)}$. In particular the optimal inverse Lipschitz norm among these $m$-row matrices is exactly $\sqrt{(n-1)/(mB_n(\kappa))}$.
+\end{theorem}
+\begin{proof}
+Maximize $\sum_i z_i^2/(\sum_i z_i)^2$ on $[1,\kappa]^n$. Fix all coordinates except $z$, writing $(z^2+A)/(z+C)^2$ with $C>0$. Its derivative is $2(Cz-A)/(z+C)^3$; a maximum occurs at an endpoint. Replacing one coordinate at a time, there is a maximizing vertex of the cube. A vertex with $j$ high entries has centered squared norm exactly the displayed rational expression, by expanding and subtracting $1/n$. For real $j$ in $[0,n]$ the derivative has the sign of $n-(\kappa+1)j$, so a maximizing integer is one of the two specified neighbors. A nontrivial maximizing $k$ satisfies $1\le k\le n-1$.
+
+Choose one probability row for each $k$-subset, high value $\kappa/[n+k(\kappa-1)]$ on that subset and low value $1/[n+k(\kappa-1)]$ elsewhere. Each saturates the row budget and is realized by finite logits. The centered Gram matrix $PA^\top AP$ is invariant under every permutation of the $n$ coordinates, because permutations permute the chosen rows. A matrix commuting with all coordinate permutations has a common diagonal and common off-diagonal; it acts as a scalar on $V$, annihilating the constant vector after centering. Its trace is $mB_n(\kappa)$, hence the scalar is $mB_n(\kappa)/(n-1)$. Repeating all rows gives the integer-multiple case. The bound on the smallest singular value from Theorem~\ref{thm:read-budget} with the sharper row budget proves optimality; the scaled-transpose inverse attains it.
+\end{proof}
+The all-subsets construction attains the exact finite-size bound at a specific, possibly large, probe budget. The Hadamard construction instead uses only $n-1$ probes. They answer different questions about optimal conditioning and economical querying.
+
+\subsection{A unified boundary rather than a universal failure claim}
+For a finite archive of independently queryable symbols, a state-cut entropy floor applies to \emph{every} causal decoder with no external historical side channel. For continuous linear target observables, topological width and singular-value truncation give sharp worst-case errors. For fixed attention probes, bounded logits impose a further robustness price even if the cache retains all values. Finally recursive graph depth is a reachability resource rather than a general complexity-class separation. These statements have different quantified hypotheses. Stacking them explains why sharing may save a depth factor without making the underlying information free, why cache recurrence can help on state-tracking tasks without guaranteeing that training learns them, and why robust read precision matters even in an exact memorizer.
+
+A universal lossless compression theorem would need to establish that its state fibers refine all task-observable fibers, at a prescribed finite bit rate and with the required stability. This is not implied by agreement of mean benchmark accuracy, nor by enlarging the dependency graph. Conversely it is possible for a low-dimensional sufficient statistic to capture all responses on a structured task: constant values, restricted queries, degenerate keys, low-rank view families, and finite-state dynamics can have very small exact states. Such examples are indispensable, not exceptions to be omitted. Our contribution is a set of sharply delimited architecture-independent criteria and realizing families; claims of priority, general computational lower bounds, or trained-checkpoint failure need genuinely separate evidence.

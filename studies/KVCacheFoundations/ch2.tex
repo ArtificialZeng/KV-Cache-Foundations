@@ -1,0 +1,108 @@
+\section{Cross-layer memory: exact capacity beyond linear rank}\label{sec:capacity}
+\subsection{A cut through the entire persistent state}
+Let $x\in\mathcal X$ denote completed old history. For a fixed model, admissible future layer/query $a\in\mathcal A$ and fixed public side information $p$, write $F_a(x,p)$ for the required answer. Define
+\[
+x\sim_p y\quad\Longleftrightarrow\quad F_a(x,p)=F_a(y,p)\text{ for all }a\in\mathcal A.
+\]
+A state $E(x,p)$ with decoders $D_a$ succeeds exactly iff each encoder fiber is contained in one $\sim_p$ class. Necessity follows by evaluating the same decoder on the same state; sufficiency by choosing the common answer on each fiber. Thus the minimum number of states at fixed $p$ is precisely $|\mathcal X/\!\sim_p|$ whenever finite, with minimum fixed-bit budget $\lceil\log_2|\mathcal X/\!\sim_p|\rceil$. For multiple future steps, $F_a$ may denote complete externally specified continuation responses.
+
+All instance-dependent information carried across the cut must be counted, including any hidden activations, recurrent auxiliary state, and externally retained history if accessible. Model parameters and shared coins are fixed independently of $x$. The recent full chunks can be fixed identically across examples (or accounted for as side information). If $x$ can be reread from an external prompt and recomputed without cost, no nontrivial lower bound on the KV allocation alone follows. Recurrence after the cut cannot reconstruct distinctions that the entire state and public continuation erased: induct on subsequent updates, fixing independent random seeds.
+
+\subsection{A sharp nonlinear width theorem}
+\begin{theorem}[Uniform linear-observable width]\label{thm:width}
+Let $A:\mathbb R^D\to\mathbb R^m$ be the stacked linear observable map, with singular values $\sigma_1\ge\sigma_2\ge\cdots$ padded by zeros. For the Euclidean unit ball $B^D$ and integer $r\ge0$,
+\[
+ \inf_{\substack{E:B^D\to\mathbb R^r\ {\rm continuous}\\ D_0:\mathbb R^r\to\mathbb R^m\ {\rm arbitrary}}}
+ \sup_{x\in B^D}\|D_0(E(x))-Ax\|_2=\sigma_{r+1}(A).
+\]
+In particular exact recovery of all stacked views requires $r\ge\operatorname{rank}A$, even with nonlinear continuous encoding and arbitrary nonlinear decoding.
+\end{theorem}
+\begin{proof}
+The truncated SVD attains the bound: encode the first $r$ right-singular coordinates and reconstruct their contributions. For $r<\operatorname{rank}A$, consider the unit sphere in the first $r+1$ right-singular subspace. Borsuk--Ulam yields antipodal $u,-u$ with $E(u)=E(-u)$ (the $r=0$ case is immediate). The common decoder result $y$ has maximum error at least $\|Au\|_2\ge\sigma_{r+1}$ by the triangle inequality. For $r\ge\operatorname{rank}A$ exact recovery is immediate.
+\end{proof}
+This is uniform Euclidean error, not a claim that PCA minimizes average error over arbitrary nonlinear encoders. If the answer is $L$ layer blocks it implies a worst-case maximum block error at least $\sigma_{r+1}/\sqrt L$. For $A=I$ the exact unit-ball error floor is one below full dimension.
+
+Regularity is essential. On $[0,1)^D$, take canonical binary digits $b_{jk}$ (terminating zeros at dyadic points) and encode
+\[
+E(x)=\sum_{k\ge1}\sum_{j=1}^D 2b_{jk}3^{-[D(k-1)+j]}.
+\]
+The first differing digit exceeds the entire possible remaining tail; ternary deinterleaving recovers every coordinate from one ideal real. This discontinuous and ill-conditioned encoding refutes dimension-only lower bounds for unconstrained exact real registers. The theorem needs continuity only of the encoder.
+
+\subsection{Finite-bit random-access separation}
+Let $n$ be the number of independent old symbols, $q\ge2$, and $X$ uniform on $[q]^n$. A query $i$ requests $X_i$ after the encoder creates its state. The state has at most $M=2^B$ possible values and auxiliary coins $R$ independent of $X$ (we may reveal all private coins in a lower bound). Decoders are arbitrary.
+\begin{theorem}[Entropy and finite-block distortion cut]\label{thm:cut}
+If average error over the uniform query and input/coins is $\epsilon\le1-1/q$, then
+\[
+ B\ge n[\log_2q-h_2(\epsilon)-\epsilon\log_2(q-1)].
+\]
+Zero error requires $\lceil n\log_2q\rceil$ bits. Exact full-vector reconstruction succeeds with probability at most $\min(1,M/q^n)$, attained by a codebook of that many histories. With $V_q(n,a)=\sum_{j=0}^a\binom nj(q-1)^j$, the expected normalized Hamming distortion lies between
+\[
+ \frac1n\sum_{a=0}^{n-1}(1-MV_q(n,a)/q^n)_+
+ \quad\text{and (achievable)}\quad
+ \frac1n\sum_{a=0}^{n-1}(1-V_q(n,a)/q^n)^M.
+\]
+The entropy bound gives the exact asymptotic infimum rate for fixed expected distortion $\epsilon$ in the stated range.
+\end{theorem}
+\begin{proof}
+$H(X)=n\log_2q$, $I(X;S,R)\le B$; condition on the binary indicator of coordinate decoding error. On error at most $q-1$ symbols remain. Conditional subadditivity and concavity yield
+\[
+H(X\mid S,R)\le\sum_i H(X_i\mid S,R)
+\le\sum_i[h_2(e_i)+e_i\log_2(q-1)]
+\le n[h_2(\epsilon)+\epsilon\log_2(q-1)].
+\]
+For fixed coins, the full decoded vectors comprise a codebook of at most $M$ words; at distance at most $a$ at most $MV_q(n,a)$ inputs can be correctly covered. Sum the tail probabilities of integer Hamming distortion. For the upper bound choose $M$ independent uniform codewords and use a nearest one. For every fixed input the probability that distortion exceeds $a$ equals $(1-V_q(n,a)/q^n)^M$. Averaging ensures a deterministic codebook no worse for uniform inputs; public coordinate permutations and symbol shifts equalize coordinate risks if desired. For $0<\epsilon<1-1/q$ the maximum binomial summand and factorial bounds give $\log_2V_q(n,\lfloor\epsilon n\rfloor)=n[h_2(\epsilon)+\epsilon\log_2(q-1)]+O(\log n)$. For any rate strictly above the entropy threshold, choose a slightly smaller distortion radius; failure tends to zero, establishing the infimum. The endpoints follow from exact packing and a constant guess.
+\end{proof}
+
+The bound is on total information, not a universal $\Omega(T)$ statement for every task. It becomes linear in length when a task demands independent nonzero entropy per old token. Arbitrary $k$-hop retrieval includes one-hop as a subtask if allowed; no general extra $k$ multiplier follows.
+
+\paragraph{Sharp one-bit minimax law.}
+For binary strings of length $n$, the optimal randomized worst-input, worst-coordinate error with one stored bit and shared independent coins is
+\[
+ e_n=\frac12-\frac1{2^n}\binom{n-1}{\lfloor(n-1)/2\rfloor}.
+\]
+Indeed uniform-input deterministic distortion is minimized by a nearest-neighbor two-word codebook. Averaging over independent coins cannot improve that optimum. Conversely use a uniform public coordinate permutation and independent XOR mask before encoding and invert at the decode side. This equalizes each input-coordinate risk to the uniform-input average. If the two codewords differ in $d$ positions, expected nearest-word distance is $n/2-\mathbb E|\operatorname{Bin}(d,1/2)-d/2|$. The expectation is nondecreasing in $d$ by conditional Jensen on the centered random walk, so antipodal words are optimal. Telescoping the binomial sum with $(2j-n)\binom{n}{j}=n[\binom{n-1}{j-1}-\binom{n-1}{j}]$ gives the formula.
+
+\subsection{Dense-attention witness with independent layer views}
+Consider $m$ marked old positions and layer values $v_{\ell,t}\in\mathbb R^s$, $1\le\ell\le L$. Public scalar keys $k_t=t$ and queries $q_j=j$, $0\le j<m$, yield the row-normalized attention matrix
+\[
+ W_{jt}=\frac{e^{jt}}{\sum_{u=1}^{m}e^{ju}}.
+\]
+The unnormalized matrix is Vandermonde in distinct nodes $e^t$, so $W$ is invertible. Stacking all layers gives the invertible observable $I_L\otimes W\otimes I_s$ on $Lms$ independently variable payload coordinates. Theorem~\ref{thm:width} applies even when the task demands only attention outputs rather than tensor recovery.
+
+A robust witness uses public two-dimensional keys $k_t=(t,t^2)$ and queries $q_j=\gamma(2j,-1)$ for $j=1,\ldots,m$. Scores differ from the desired score by $-\gamma(t-j)^2$, so its weight is at least $1-(m-1)e^{-\gamma}$. For binary values the selected bit differs from the output by at most $(m-1)e^{-\gamma}$. Choose $\gamma$ to make this less than $1/4$. Any approximation to coordinate error less than $1/4$ recovers the bit at half-threshold. Thus Theorem~\ref{thm:cut} applies to independent layer payload bits under finite-score ordinary softmax. A sufficiently wide history embedding contains separate layer-value blocks and public position coordinates; receiver-specific projections select blocks and context residual updates are restricted to scratch channels ignored by those projections. This is an explicit attention-operator family, not a claim that every fixed-width trained model realizes $Lms$ independent channels.
+
+\subsection{Reuse, shared projections and receiver-specific adapters}
+Represent a historical datum $x$ with requested linear views $A_\ell x$. Write $A$ for their vertical stack. Direct reuse of fixed $R(x)$ can recover them by arbitrary receivers iff $R(x)=R(y)$ implies $Ax=Ay$. For linear $R$, equivalently $\ker R\subseteq\ker A$, or $\operatorname{row} A\subseteq\operatorname{row} R$. This follows by defining the induced map on $\operatorname{im} R$. Choosing the representation, a shared linear bottleneck of width $r$ with linear adapters exists iff $\operatorname{rank} A\le r$ (rank factorization). Theorem~\ref{thm:width} strengthens necessity to continuous encoders.
+
+If \emph{one common raw output} $y$ must match several raw tensors $y_\ell$, then
+\[
+ \sum_\ell\|y-y_\ell\|^2=\sum_\ell\|\bar y-y_\ell\|^2+L\|y-\bar y\|^2,\quad \bar y=L^{-1}\sum_\ell y_\ell.
+\]
+This exact between-layer variance floor is attained by the mean; it is not a semantic output floor. Different queries and output projections may extract separate channels from a shared vector. A receiver-specific projection cannot restore distinctions already lost in the hidden state.
+
+For fixed old values $v_t$ and any nonnegative attention weights summing to one, each raw head output lies in $\operatorname{conv}\{v_t\}$. With scalar receiving-layer value gain $g_\ell$, it is in $g_\ell\operatorname{conv}\{v_t\}$, possibly reflected for negative gain. This concerns the old-history normalized attention subread; combining it with local/previous values adds further hulls, and post-attention output maps and residuals can escape it. For fixed shared keys, centered log-probability ratios across any set of queries are obtained by a matrix product with the shared key-difference matrix. Their rank is at most the shared key dimension. Distinct key geometry is only forbidden if the requested centered logit family does not factor through this matrix; arbitrary layer queries may compensate rotations or invertible changes of basis. Extra shared projections may change that common geometry, and receiver-specific projections may change it separately.
+
+The author's technical note distinguishes direct \texttt{reusekv} (final attention's K,V), \texttt{sharekv} (one shared projection of the deep hidden state) and \texttt{perlayerkv} (each receiving layer projects the deep hidden state). Neither adapter changes the information cut. With old-history width $d_{\rm old}$, latest chunk's full layer width $d_{\rm kv}$, common precision $b$, and $T\ge C$, the ideal bit count is
+\[
+ b[(T-C)d_{\rm old}+LCd_{\rm kv}]\quad\text{versus}\quad bLTd_{\rm kv}.
+\]
+At $d_{\rm old}=d_{\rm kv}$ this gives $1/L+(1-1/L)C/T$. Lazy hidden-state storage can reduce persistent projected KVs; eager materialization of receiving-layer KVs costs their full allocation. Quantization changes bits per element. For $B$ buffered \emph{completed} chunks use $\min(T,BC)$ in place of $C$. These costs refer to the specified storage/read strategy, not a lower bound on all conceivable implementations.
+
+\begin{theorem}[Shared-key geometry: exact rank and quantitative JS separation]\label{thm:sharedkey}
+Fix a finite set of receiving-layer/query labels and $n$ equally admitted older positions. Let $P^\star$ be the $m\times n$ matrix of strictly positive target attention distributions, one per query, and $J=I-\mathbf1\mathbf1^\top/n$. Define $Z^\star=(\log P^\star)J$ (entrywise logarithm). Among dot-product heads with common old keys of dimension $r$ and arbitrary receiving query vectors, exact realization is possible if and only if $\operatorname{rank}Z^\star\le r$.
+
+For natural logarithms in JS, write $\eta=\min_{ij}P^\star_{ij}>0$ and $s_r^2=\sum_{j>r}\sigma_j(Z^\star)^2$. The optimal sum of row-wise Jensen--Shannon divergences over all common-key dimension-$r$ reads obeys
+\[
+ \min\{\eta^2/8,\ \eta s_r^2/16\}
+ \ \le\ \inf_{Q,K}\sum_{a=1}^m {\rm JS}
+ (P^\star_{a,:},\operatorname{softmax}((QK^\top)_{a,:}))
+ \ \le\ s_r^2/8 .
+\]
+In particular a positive rank tail is an unavoidable geometry defect even with arbitrary query embeddings. This is a raw conditional old-history distribution theorem, not an end-to-end prediction theorem.
+\end{theorem}
+\begin{proof}
+Softmax forgets precisely constant row offsets. Thus exact realization is equivalent to $QK^\top J=Z^\star$, which requires rank at most $r$ and is sufficient by a rank factorization. Every proposed centered logit matrix is rank-$r$; by Eckart--Young its squared Frobenius error is at least $s_r^2$. A best rank-$r$ approximation to $Z^\star$ may be chosen with rows in $\mathbf1^\perp$ (projecting onto that space does not increase error). Reading its rows by softmax gives the upper envelope by the global JS bound of Chapter IV.
+
+For the lower bound suppose the sum of JS divergences is less than $\eta^2/8$. Pinsker's inequality applied to each row and its midpoint implies $\operatorname{JS}(p,p')\ge \tfrac12\operatorname{TV}(p,p')^2$. Consequently every row has total variation less than $\eta/2$ and all proposed probabilities exceed $\eta/2$. The local logit bound of Chapter IV then gives each row JS at least $\eta/16$ times squared centered logit error. Sum and use the rank-tail lower bound. If the initial assumption fails, the sum is at least $\eta^2/8$.
+\end{proof}
+A strict example uses two receiving layers, one query per layer, $n=3$, $r=1$, with centered logits $(1,-1,0)$ and $(1,1,-2)$. Each layer separately uses one-dimensional keys and query $1$; together their orthogonal rows have squared singular values $2,6$, so $s_1^2=2>0$. With two-dimensional shared keys both patterns are realizable. More generally if each block of $Z^\star$ has rank at most $r$ and the stack has larger rank, receiver-specific keys of width $r$ may realize every row while shared keys of that width cannot. This is a precise separation of the \texttt{reusekv}/\texttt{sharekv} common-key geometry from \texttt{perlayerkv}, provided the latter's archived hidden state is sufficient to generate the respective keys. It does not require a small value dimension or equating outputs with attention weights. Different visible subsets, arbitrary query-dependent key transformations, or additional attention heads change the typed interface and need separate analysis.

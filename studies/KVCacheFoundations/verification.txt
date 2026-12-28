@@ -1,0 +1,8 @@
+Chapter 1: 11,423 exact supporting assertions
+Chapter 2: 74,792 exact supporting assertions
+Chapter 3: 31,287 exact supporting assertions
+Chapter 4: 51,520 exact supporting assertions
+Chapter 5: 76,645 exact supporting assertions
+Chapter 6: 85,488 exact supporting assertions
+Cross-chapter calibrations: 923 exact supporting assertions
+TOTAL: 332,078 exact supporting assertions PASS

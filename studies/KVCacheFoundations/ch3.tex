@@ -1,0 +1,65 @@
+\section{Dual-use prediction and archival memory}\label{sec:dual-use}
+A last-layer history is both a predictive representation and a possible archive for future instructions changing the question about the past. These uses need not have the same sufficient statistic. The following results concern abstract encoders of \emph{old} context: there is no additional history-dependent query, residual buffer or side channel at decoding; independent future randomness is permitted.
+
+\subsection{Exact zero-shot regret and lossless prediction}
+Let old context be $(X,B)$, with $B=(B_1,\ldots,B_b)$ uniform on $\{0,1\}^b$, independent of $X$. Let $C$ be any cache, possibly randomized. For the squared-loss comparison assume $X$ has finite second moment. Take predictive target $Y=X+Z$, with independent centered noise $Z$ of finite second moment. Conditional expectation and orthogonality give
+\[
+ \inf_g\mathbb E\|Y-g(C)\|^2=\mathbb E\|Z\|^2+\mathbb E\|X-\mathbb E[X\mid C]\|^2.
+\]
+For a Gaussian training decoder with fixed covariance $\sigma^2 I$, excess expected negative log likelihood is excess mean-square risk divided by $2\sigma^2$.
+
+A subsequent instruction asks for the entire block $B$ in specified order. Against the full-context point-mass oracle, minimum expected KL regret over cache-only probabilistic answers is
+\[
+ \inf_q\mathbb E D_{\rm KL}(\delta_B\|q(\cdot\mid C))=H(B\mid C)\log2.
+\]
+Here entropies/rates are in bits. Indeed expected negative log likelihood decomposes into conditional entropy in nats plus expected $D_{\rm KL}(p(B\mid C)\|q(\cdot\mid C))$. For uniform independent query index $J$, average bit-query regret is $b^{-1}\sum_i H(B_i\mid C)\log2\ge b^{-1}H(B\mid C)\log2$ by conditional subadditivity. Small training error does not bound it.
+
+For example take $X$ an independent uniform $a$-bit string and training target $Y=X$ under exact categorical log loss. Cache $C_0=X$ has zero prediction loss and archival KL $b\log2$, whole-block success $2^{-b}$, and $1/2$ per bit. With an $a+b$ bit budget there are also optimal encoders $C_1=(X,B)$ with no archival loss. Thus it is false that \emph{all} next-token optimal checkpoints necessarily forget the archive. With $2^a$ states, however, every prediction-perfect encoder ignores the archive: disjoint nonempty conditional supports for all $2^a$ possible $X$ each consist of one state. If $2^s$ states available, $s\ge a$, then $H(B\mid C)\ge(b-s+a)_+$, attained for integer $s$ by retaining $X$ and $\min(b,s-a)$ bits. Indeed $s\ge H(C)\ge I(X,B;C)=a+I(B;C\mid X)$ and $I(B;C)=I(B;C\mid X)$ since $X$ is determined by $C$ and independent of $B$.
+
+\subsection{All finite-state mean-square optima forget independent history}
+\begin{theorem}[Strict finite-state dual-use incompatibility]\label{thm:forget}
+Let $X$ have a full-support, everywhere positive density on $\mathbb R^p$, $p\ge1$, finite second moment, independent of $B$. Fix integer $M\ge1$. Among all stochastic encoders with at most $M$ cache states and all measurable reconstructions an optimal mean-square predictor exists. Every optimal encoder, up to null events and relabeling, is a deterministic function of $X$ alone. Thus $H(B\mid C)=b$, archival KL is $b\log2$ and maximal whole-block archival success probability is $2^{-b}$.
+\end{theorem}
+\begin{proof}
+For reconstruction vectors $a_1,\ldots,a_M$, pointwise minimum squared error is $\min_j\|X-a_j\|^2$; a random encoder, including one using $B$, cannot reduce it. Nearest-vector rule attains it. Minimum is $D_M=\inf_a\mathbb E\min_j\|X-a_j\|^2$. $D_1$ is attained at the mean. Given an optimizing $(M-1)$-tuple, adding a new vector outside the old set strictly improves on an open set of positive source probability, hence $D_M<D_{M-1}$. For a minimizing $M$-tuple sequence pass to a subsequence in which each vector converges or its norm diverges. At least one converges, since otherwise errors diverge pointwise contrary to Fatou's lemma and finite distortion. Fatou bounds limiting distortion below by minimum distortion of surviving vectors. Fewer than $M$ survivors contradict strict decrease. The surviving tuple attains $D_M$. Induction proves existence and strictness. At every optimum all $M$ reconstruction vectors are distinct and used, else distortion at least $D_{M-1}$. Ties between distinct vectors occur on finitely many null affine hyperplanes. An optimal encoder must assign the unique nearest vector almost surely, as nonnegative excess error has zero mean. This rule depends only on $X$. Independence and posterior claims follow.
+\end{proof}
+This is stronger than existence of a bad optimum. It concerns all finite-state predictive optima of this specific full-support model, not optimization over a restricted transformer family. Positive archive information incurs some positive predictive cost; a quantitative frontier follows in a different, block-coding regime.
+
+\subsection{Sharp Gaussian archive frontier at bit rate}
+Let $X=(X_1,\ldots,X_p)$ have independent centered Gaussian coordinates of variances $\lambda_i>0$. Let $C_n$ have at most $2^{nR}$ states for a block of $n$ independent contexts. Define $d_i$ mean per-sample squared error in coordinate $i$ under the conditional-mean decoder, $D=\sum_i d_i$, and $\ell=n^{-1}H(B^n\mid C_n)$.
+\begin{theorem}[Predictive--archive Pareto frontier]\label{thm:pareto}
+The asymptotically attainable closed region (distortion at most $D$, archive log loss at most $\ell$) is
+\[
+ R\ge b-\ell+\mathcal R_X(D),\qquad
+ \mathcal R_X(D)=\min_{\substack{0<d_i\le\lambda_i\\\sum_i d_i\le D}}
+ \frac12\sum_i\log_2(\lambda_i/d_i),
+\]
+for $D>0$, $0\le\ell\le b$. Minimum is infinite at zero and zero for $D\ge\sum_i\lambda_i$; otherwise $d_i=\min(\lambda_i,\theta)$ with $\sum_i\min(\lambda_i,\theta)=D$. For iid variance $\lambda$, the frontier is $D=p\lambda\,2^{-2(R-b+\ell)/p}$ when $R\ge b-\ell$. The lower bound holds at every block size; equality need not hold for scalar finite-bit quantizers.
+\end{theorem}
+\begin{proof}
+Independence implies
+\[
+ nR\ge I(X^n,B^n;C_n)
+ =I(X^n;C_n)+I(B^n;C_n)+I(X^n;B^n\mid C_n).
+\]
+Last term is nonnegative; second is $n(b-\ell)$. Gaussian maximal entropy at fixed variance, subadditivity, and concavity of logarithm give
+\[
+ h(X^n\mid C_n)\le \tfrac n2\sum_i\log_2(2\pi e d_i),\qquad
+ I(X^n;C_n)\ge\tfrac n2\sum_i\log_2(\lambda_i/d_i).
+\]
+Minimizing the convex decreasing objective gives reverse water-fill by equality of derivatives on nonsaturated coordinates and complementary slackness.
+
+For construction at the mutual-information level, express $X_i=\widehat X_i+E_i$ using independent Gaussian components of variances $\lambda_i-d_i$ and $d_i$; this joint law specifies a forward channel with the desired error and rate. Zero-rate coordinates can be reproduced by zero. For finite block coding, independently sample $K=\lceil2^{n(I+2\varepsilon)}\rceil$ reproduction strings from the test-channel marginal, $I=I(X;\widehat X)$. Under the joint iid law, distortion typicality and information density at most $n(I+\varepsilon)$ hold jointly with probability $1-o(1)$ by the law of large numbers. For a $1-o(1)$ fraction of source strings, conditional typicality probability is at least $1/2$. On this set each independent marginal codeword has typicality probability at least $2^{-n(I+\varepsilon)}/2$ by the likelihood-ratio bound. All miss with probability at most $\exp(-2^{n\varepsilon}/2)$. Encode the first matching index or extra zero reproduction on failure. Expected source energy per sample on exceptional strings tends to zero by Cauchy--Schwarz and finite Gaussian fourth moment. Averaging proves existence of a deterministic code at rate $I+2\varepsilon+o(1)$ and distortion at most the target plus $\varepsilon+o(1)$. Retain $\lfloor n(b-\ell)\rfloor$ designated bits of $B^n$ separately, independent of the Gaussian index, leaving exactly $nb-\lfloor n(b-\ell)\rfloor$ archive bits of conditional entropy. Approximate the boundary in the closed region.
+\end{proof}
+For equal variances, retaining $s$ more archive bits per context raises best predictive distortion by factor $2^{2s/p}$ at a fixed total rate (within the nontrivial frontier). This is a statement about a prescribed independent source family and state capacity, not a conclusion from the measured tail loss of LastKV.
+
+\subsection{Linear width is a different restriction}
+Infinite-precision unrestricted real width is not a bit rate (see Chapter II). For a linear cache, let $U\in\mathbb R^p,V\in\mathbb R^q$ be independent standard normal and $C=A(U,V)$ noiseless of rank $w$. The covariance of optimal reconstruction is the orthogonal projector $P$ onto the row space of $A$, since the residual is independent by Gaussianity. With $P_U,P_V$ coordinate projectors, errors satisfy
+\[
+ D_U=p-\operatorname{tr}(P_UP),\quad D_V=q-\operatorname{tr}(P_VP),\quad
+ D_U+D_V=p+q-w.
+\]
+Every allocation satisfying this and $0\le D_U\le p$, $0\le D_V\le q$ is attained: choose $w$ coordinate axes maximizing overlap with $U$, then continuously rotate selected axes into unselected opposite-coordinate axes to reach the other extreme; each rotation changes trace by a squared cosine. This does not apply to arbitrary nonlinear real encoders or discrete targets at infinite precision.
+
+\subsection{Checkpoint-level conclusion}
+If a particular baseline's final-layer map identifies two histories that a lower-layer read or future instruction separates, then a frozen substitution using only that map cannot preserve both responses (Chapter I). If it discards $b$ independent fair archive bits, the exact KL floor above applies. If it already carries both variables, there need not be any such loss. The reported nonrecurrent and detached-state ablations are empirical comparisons; no quantifier over all prediction-optimal checkpoints follows. BPTT does not enlarge a prescribed finite-state alphabet, but may help select a better point on a task-specific frontier.

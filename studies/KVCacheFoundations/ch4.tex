@@ -1,0 +1,96 @@
+\section{Seam geometry and position-sensitive normalization}\label{sec:seam}
+\subsection{Implementation-faithful endpoints}
+We use the inference implementation at commit
+\texttt{cbc0bf67448540050bbf48fada0d87b25bc0ad9c} of
+\url{https://github.com/Zefan-Cai/LastKV}, specifically
+\texttt{llm/src/lastkv/llm/modeling.py}, lines 82--122 and 131--146. Each KV head has a learned scalar logit, initialized to zero, whose sigmoid $\alpha$ is shared between keys and values and hence initialized at $1/2$. The current projections produce $q,k,v$; Q and K undergo RoPE (unless disabled), then learned RMS normalization (if enabled, one gain vector of head dimension per Q/K module in the layer, shared across heads); the local and deep key endpoints used below are these \emph{already} normalized rotated keys. Values are not subject to this Q/K normalization. In the optional deep-value rescaling branch a learned per-head scalar multiplies the shared deep values, both in the older cache and in the previous-chunk blend. Accordingly the two stored token endpoints for layer $\ell$, head $h$, are
+\[
+ x=(k_\ell,v_\ell),\qquad y=(k_L,s_{\ell h} v_L),\qquad
+ m_\alpha=(1-\alpha)x+\alpha y,
+\]
+where $s_{\ell h}=1$ when the option is disabled. There is no second key normalization after the blend. The same key/value head is reused by its associated grouped query heads. The code thus treats the \emph{local, previous-blended, deep} sequence of representations of a fixed past token as three endpoints; it does not hold the query, other visible tokens, or model computation fixed across physical chunk boundaries. Theorems below explicitly separate frozen-read geometry from actual changing autoregressive queries. The training implementation at the same commit, \href{https://github.com/Zefan-Cai/LastKV/tree/cbc0bf67448540050bbf48fada0d87b25bc0ad9c/llm/train/custom_models}{8B custom recurrent reuse training module}, lines 296--357 and 367--399, confirms the post-RoPE order and applies a deep K/V rescale before the affine blend, with optional \texttt{kv}, \texttt{vnorm}, and \texttt{vnormqk} modes. In those variants $y$ denotes the actual transformed incoming deep endpoint. The fused branch can compute this blend internally at different precision. Our statement about the ordinary released inference path is not a claim that all variants implement the same endpoint map. All identities are real-arithmetic identities, not bitwise BF16 guarantees.
+
+\subsection{The exact seam-energy law}
+\paragraph{Proposition (sharp quadratic seam).} Let $W$ be a fixed positive semidefinite matrix on the joint key/value space, and $\|z\|_W^2=z^\top Wz$. The two representation jumps satisfy
+\begin{equation}\label{eq:seam-energy}
+ \|m_\alpha-x\|_W^2+\|y-m_\alpha\|_W^2
+  =\big[\alpha^2+(1-\alpha)^2\big]\|y-x\|_W^2
+  \ge \tfrac12\|y-x\|_W^2.
+\end{equation}
+For $\|y-x\|_W>0$ the unique minimizing gate is $1/2$; the value $1/2$ cannot be improved even by allowing an arbitrary intermediate vector instead of a blend. More generally any $b$ successive increments with given net endpoint difference have total squared $W$-energy at least $\|y-x\|_W^2/b$. Both inequalities are attained by equal linear increments.
+
+\emph{Proof.} The two increments equal $\alpha(y-x)$ and $(1-\alpha)(y-x)$. Completing the square yields the first assertion. For $b$ arbitrary increments $d_i$, the identity
+\[
+ \sum_{i=1}^b\|d_i\|_W^2-\frac1b\left\|\sum_i d_i\right\|_W^2
+ =\frac1b\sum_{i<j}\|d_i-d_j\|_W^2
+\]
+follows by expansion. Equal increments give equality; for a semidefinite form equality only requires equal images in the quotient by $\ker W$. The gate $\alpha=1/2$ is thus the unique symmetric quadratic optimum when the seam is nonzero in this metric. \hfill$\square$
+
+If transition costs differ, put $a=\|y-x\|_{W_0}^2$ and $b'=\|y-x\|_{W_1}^2$. The cost is $a\alpha^2+b'(1-\alpha)^2$, minimized at $\alpha=b'/(a+b')$ with value $ab'/(a+b')$ when $a+b'>0$. If one weight vanishes the endpoint optimum may only be approached by the finite-logit sigmoid. The actual shared K/V gate minimizes their \emph{combined} quadratic costs, not separate independent optima. Summing these results over previous-chunk tokens and grouped probes gives the corresponding weighted head objective. This is a geometric optimum for frozen endpoints, not a claim that minimization of pretraining loss must learn $\alpha=1/2$.
+
+\subsection{Observable seam energy: lower and upper bounds for attention JS}
+Let $n$ fixed visible positions have common support and one frozen query $q$, with real logits $z_i=q^\top k_i/\sqrt d$ and $p=\operatorname{softmax}(z)$. For another key array define $z',p'$ likewise. Let $\Pi=I-\mathbf1\mathbf1^\top/n$ subtract the coordinate mean. All logarithms are natural. Write $J(p,p')=\tfrac12\mathrm{KL}(p\Vert m)+\tfrac12\mathrm{KL}(p'\Vert m)$, $m=(p+p')/2$.
+
+\paragraph{Proposition (visible seam).} If every participating coordinate of both probability vectors is at least $\eta>0$, then
+\begin{equation}\label{eq:js-seam}
+ J(p,p')\ \ge\ \frac{\eta}{8}\|\Pi(z-z')\|_2^2.
+\end{equation}
+In particular, for a fixed common query and support at local, blended and deep reads, with probability floor $\eta$ on all three, the total two-transition JS is at least
+\[
+ \frac{\eta}{8}[\alpha^2+(1-\alpha)^2]\|\Pi\delta\|_2^2
+ \ \ge\ \frac{\eta}{16}\|\Pi\delta\|_2^2,\qquad
+ \delta_i=q^\top(y_i^K-x_i^K)/\sqrt d.
+\]
+Here unchanged tokens have $\delta_i=0$; the superscript $K$ denotes only the key component. The first inequality is a lower bound on two disturbances, not an identity or an improvement guarantee relative to the unblended JS.
+
+\emph{Proof.} For scalars $u,v>0$, put $r=(u-v)/(u+v)$. The function $(1+r)\log(1+r)+(1-r)\log(1-r)$ has value and derivative zero at zero and second derivative $2/(1-r^2)\ge2$. Therefore the coordinate JS contribution is at least $(u-v)^2/[4(u+v)]$. Also $|\log(u/v)|\le |u-v|/\sqrt{uv}$, since $2|\sinh(t/2)|\ge |t|$ for $t=\log(u/v)$. For $u,v\ge\eta$, $uv/(u+v)\ge\eta/2$. The coordinate contribution is consequently at least $\eta(\log u-\log v)^2/8$. Sum and project orthogonally away from constants; $\Pi\log p=\Pi z$. The blended logit arrays are affine in the gate under a fixed probe. Substitution and (\ref{eq:seam-energy}) finish the proof. \hfill$\square$
+
+For a family of frozen queries, concatenate their centered observation maps $\Pi (\Delta K)q/\sqrt d$. A key-norm lower bound follows only if this linear map has a positive restricted lower singular value on the allowed perturbations and the probability floor holds for every probe. An unchanged reference token and spanning queries can remove common-logit gauge and null directions. A probability floor may follow from a finite logit range, e.g. $\max z_i-\min z_i\le R$ implies $\eta\ge e^{-R}/n$, but decays with the visible support. To complement the lower bound, define $F(z)=\log\sum_i e^{z_i}$. Its Hessian is $\operatorname{diag}p-pp^\top$ and its operator norm is at most $1/2$ (Gershgorin radii and diagonals $p_i(1-p_i)$); hence $\mathrm{KL}(p_z\Vert p_{z'})\le \|\Pi(z-z')\|^2/4$ by Taylor's formula. Convexity of $-\log$ in the second KL argument gives $J(p,p')\le[\mathrm{KL}(p\Vert p')+\mathrm{KL}(p'\Vert p)]/4\le \|\Pi(z-z')\|^2/8$. The corresponding two-seam JS upper envelope scales with the same quadratic gate factor; it does not imply that the actual ratio of JS values equals that factor.
+
+\paragraph{Unconditional limits of observable bounds.} Value perturbations can have arbitrary seam energy while attention probabilities stay identical. A nonzero query in dimension at least two may be orthogonal to a large key perturbation; even a visible score perturbation may be a common logit shift and hence invisible. A probability lower bound is indispensable: the two logits $(M,0)$ and $(M,1)$ have fixed nonzero centered difference but both softmax vectors converge to $(1,0)$ as $M\to\infty$, and their JS tends to zero. Nor is the midpoint necessarily beneficial for attention alone: take three visible tokens with endpoint logits $(M,0,3M/5)$ and $(0,M,3M/5)$. The midpoint logits are $(M/2,M/2,3M/5)$. As $M$ grows, the endpoint and midpoint softmax distributions approach the three distinct point masses on positions $1,2,3$ respectively (in the order local, deep, midpoint). Consequently the two-transition JS approaches $2\log2$, twice the unblended $\log2$, even though the representation seam energy is halved by the midpoint. These logits are realizable by a fixed one-coordinate observation of keys in the real attention model. This disproves universal JS smoothing even at a frozen query and support. Changing supports, causal masks, or the query can create an arbitrary attention jump even when the cached seam is identically zero. These are explicit counterexamples to any universal positive JS or predictive-loss lower bound from unobserved joint KV seam energy. The authors' public boundary discussion reports lower JS in separately trained blended checkpoints, over a small set of windows, but it does not isolate a fixed-model causal intervention. The official project PDF link was unavailable and OpenReview served a browser challenge in this audit; the source-code facts above were independently inspected. See the authors' boundary discussion at \url{https://zefancai.com/en/blog/lastkv/}.
+
+\subsection{Post-RoPE RMS normalization and its exact obstructions}
+For $d$ head coordinates write $s(x)=\sqrt{\|x\|^2/d+\varepsilon}$, $\varepsilon>0$, $F_\varepsilon(x)=x/s(x)$ and $N_D(x)=D F_\varepsilon(x)$ with learned diagonal gain $D$. For the ordinary orthogonal RoPE rotation $R_a$, an exact commutator formula is
+\begin{equation}\label{eq:rope-rms}
+ N_D(R_a x)-R_aN_D(x)=\frac{[D,R_a]x}{s(x)}.
+\end{equation}
+Indeed $s(R_ax)=s(x)$. On each actual paired rotation plane, with $R=\left(\begin{smallmatrix}\cos\theta&-\sin\theta\\\sin\theta&\cos\theta\end{smallmatrix}\right)$ and gains $g_1,g_2$, the commutator is $(g_2-g_1)\sin\theta\left(\begin{smallmatrix}0&1\\1&0\end{smallmatrix}\right)$, of operator norm $|g_2-g_1||\sin\theta|$. Pairing here is the implementation's RoPE coordinate pairing, not necessarily adjacent indices. If a positional scheme also applies a non-unit amplitude, its denominator must separately be evaluated at the transformed vector; (\ref{eq:rope-rms}) is stated for orthogonal rotations only.
+
+With query/key gains $D_Q,D_K$ and raw vectors $x,y$, the normalized score at positions $p,s$ is
+\[
+ \frac{x^\top R_p^\top D_QD_K R_s y}{\sqrt d\,s(x)s(y)}.
+\]
+For the standard commuting rotation family $R_{p+a}=R_aR_p$, invariance under common position shift for all $x,y$ is equivalent to $R_a^\top D_QD_KR_a=D_QD_K$, since $R_p,R_s$ are invertible. For an active two-plane with some $\sin\theta\ne0$, this requires equality of the two \emph{products} of learned gains, not necessarily equality of each gain individually. Thus post-RoPE learned anisotropic RMS normalization need not preserve strict relative-position invariance. Example $D_Q=\operatorname{diag}(2,1)$, $D_K=I$, $x=y=(1,0)$, $p=s=0$ versus $p=s=\pi/2$ gives a factor two difference despite equal relative positions. This example is plane-angle algebra; for an actual discrete position shift with a nonzero sine on an anisotropic active plane, the nonzero commutator supplies a witness by choosing appropriate raw vectors. Scalar gains do commute. Since LastKV mixes already rotated normalized keys from the same past position, it cannot generally be rewritten as a normalize-after-mix rule; the gains of the local and shared last layer may differ. In particular opposite equal normalized endpoints cancel at gate $1/2$, while separately renormalizing their average would not restore either endpoint.
+
+The sum-angle term is explicit on an active plane. If $D_QD_K=\operatorname{diag}(a,b)$, put $c=(a+b)/2$, $e=(a-b)/2$ and $Z=\operatorname{diag}(1,-1)$. Then
+\[
+ R_p^\top D_QD_K R_s
+ = cR_{s-p}+eZR_{s+p}
+ = cR_{s-p}+e\begin{pmatrix}
+ \cos(s+p)&-\sin(s+p)\\-\sin(s+p)&-\cos(s+p)
+ \end{pmatrix}.
+\]
+This follows from $R_p^\top Z=ZR_p$. Thus same-gain anisotropy is proportional to the difference of squared gains; unequal Q/K gains use products. Both sine and cosine occur depending on the probe.
+
+\paragraph{Chunk-phase boundary.}
+Even relative-position invariant underlying attention need not yield shift-equivariant chunk-dependent cache reads. For $C\ge2$, use zero-based positions at lag $C+1$: choose $i=C-1,t=2C$, which places the token two chunks back, and move $i,t$ to $0,C+1$ by the common shift $-(C-1)$, placing it one chunk back. Their lag is identical. If local and deep endpoints differ, the read uses a different blend at this fixed lag. With a scalar nonzero difference in the old value and a frozen single-position read, the read values differ. This witness is at the specified cache interface, not a universal loss spike in a full model. The schedule repeats with period $C$ away from the initial prefix edge.
+
+\paragraph{Proposition (sharp RMS differential and radial contraction).} The Jacobian of $F_\varepsilon$ is
+\[
+ J(x)=s(x)^{-1}I-\frac{xx^\top}{d\,s(x)^3}.
+\]
+Its tangent eigenvalue is $1/s(x)$ and radial eigenvalue $\varepsilon/s(x)^3$; at zero both are $1/\sqrt\varepsilon$. The global Lipschitz constant is exactly $1/\sqrt\varepsilon$ (integrate the derivative along a segment, and take the derivative at zero for sharpness), not generally one. Multiplying by $D$ yields upper bound $\|D\|_{\rm op}/\sqrt\varepsilon$, sharp at zero. If $D$ is invertible, the weighted output norm $\|z\|_{D^{-\top}D^{-1}}$ cancels the gain exactly; if not, that norm is not defined and ordinary Euclidean bounds remain valid.
+
+Along a fixed ray with input radii at least $r_0>0$, the scalar function $f(r)=r/\sqrt{r^2/d+\varepsilon}$ has derivative $\varepsilon/(r^2/d+\varepsilon)^{3/2}$, so its Lipschitz constant on that ray's interval is at most $\varepsilon/(r_0^2/d+\varepsilon)^{3/2}$. This is the precise nearly-$\varepsilon$ contraction for radial variation, not angular variation. For unit directions $u,v$ and positive radii $r,r'$, the exact identity
+\[
+ \|F_\varepsilon(ru)-F_\varepsilon(r'v)\|^2
+ =(f(r)-f(r'))^2+f(r)f(r')\|u-v\|^2
+\]
+follows by expanding the inner product. Thus as $\varepsilon\downarrow0$ fixed positive radial variations collapse, while angular differences converge to $d\|u-v\|^2$. Nonexpansiveness on an annulus cannot be inferred from radial contraction; near-zero vectors can be amplified, and a chord can pass near zero. These are actual normalization algebra constraints.
+
+Finally, with a common invertible gain let $a=F_\varepsilon(x)$, $b=F_\varepsilon(y)$ and $m=(1-\alpha)a+\alpha b$. The exact weighted-radius deficit of the already normalized blend is
+\begin{equation}\label{eq:blend-radius}
+ d-\|m\|^2=d\varepsilon\left(\frac{1-\alpha}{s(x)^2}+\frac{\alpha}{s(y)^2}\right)+\alpha(1-\alpha)\|a-b\|^2.
+\end{equation}
+This follows from $\|F_\varepsilon(x)\|^2=d-d\varepsilon/s(x)^2$ and the identity
+$(1-\alpha)\|a\|^2+\alpha\|b\|^2-\|m\|^2=\alpha(1-\alpha)\|a-b\|^2$. The same identity holds in any fixed positive semidefinite metric even when the endpoints have different gains, but the common normalized radius $\sqrt d$ then need not hold. At a fixed midpoint, nearly unit-RMS endpoints can lose a nonzero fraction of radius through angular cancellation; this changes logit scale without any extra normalization in the published inference path. No seam theorem here substitutes for an empirical prediction or optimization result.

@@ -1,0 +1,8 @@
+Study I final build validation
+pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)
+Title:           The Mathematical Limits of KV-Cached Causal Attention
+Author:          Zijian Zeng
+Pages:           31
+File size:       508031 bytes
+Final LaTeX log: no errors, undefined references, overfull boxes, or LaTeX warnings
+Rendered and visually inspected page contact sheets; 3 embedded analytic vector figures.

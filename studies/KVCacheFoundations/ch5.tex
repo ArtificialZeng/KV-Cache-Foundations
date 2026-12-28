@@ -1,0 +1,355 @@
+\section{Universal limits of long-context readout and chunk recurrence}\label{sec:length}
+
+The resource being compressed must be distinguished from the work being
+performed. A shared history can have exactly the same number of visible token
+positions as a full layer-indexed history. Conversely, thinning the visible
+positions or replacing them by an aggregate changes both the computation and
+the family of admissible readouts. The following statements concern fixed
+mathematical interfaces, not the behavior of every trained checkpoint.
+
+\subsection{The exact bounded-logit needle wall}
+
+Write $n$ for the number of \emph{unmasked} positions in one head, including the
+needle $*$, and $s_i=\beta\langle q,k_i\rangle/\sqrt{d_k}$, with inverse
+ temperature $\beta>0$. The attention mass of the needle is
+$p_*=(1+\sum_{i\ne *}e^{s_i-s_*})^{-1}$. If $\|q\|_2\le M_q$ and
+$\|k_i\|_2\le M_k$, put $A=\beta M_qM_k/\sqrt{d_k}$.
+
+\paragraph{Theorem 5.1 (sharp dilution).} For $n\ge2$,
+\[
+ \frac{1}{1+(n-1)e^{2A}}\le p_*\le
+ \frac{1}{1+(n-1)e^{-2A}}.\tag{5.1}\label{eq:dilution}
+\]
+Both bounds are attained over unrestricted norm-bounded queries and keys, in
+one coordinate. In particular, the raw mass error $1-p_*\le\varepsilon$ is
+possible only if, and for the extremal construction if,
+\[
+ n-1\le \frac{\varepsilon}{1-\varepsilon} e^{2A},\qquad
+ 2A\ge \log(n-1)+\log\frac{1-\varepsilon}{\varepsilon}.
+ \tag{5.2}\label{eq:margin}
+\]
+Here $0<\varepsilon<1$. For fixed $\varepsilon,M_q,M_k,d_k$ and $n\to\infty$,
+this needs inverse temperature of order at least $\log n$.
+
+\paragraph{Proof.} Cauchy--Schwarz gives $|s_i|\le A$; insert the extremal
+score differences $\pm2A$ in the denominator. For equality choose
+$q=M_q e_1$, $k_*=M_ke_1$ and all distractors $-M_ke_1$, or reverse the signs.
+Solving the upper bound for $1-p_*\le\varepsilon$ gives
+\eqref{eq:margin}. This also proves that the reciprocal convention for
+$\varepsilon/(1-\varepsilon)$ cannot be interchanged when the criterion is
+\emph{error}, rather than correct mass. For $n=1$ the attention mass is one.
+\hfill$\square$
+
+If $\|v_i\|_2\le V$, the raw output $y=\sum_ip_iv_i$ satisfies
+$\|y-v_*\|_2\le2V(1-p_*)$, with equality when every distractor equals
+$-v_*$ and $\|v_*\|_2=V$. Thus the extremal mass bound exactly determines the
+worst raw reconstruction error in this value-ball model; it is not merely a
+proxy for it.
+
+For learned diagonal RMS normalization with weight vector $w$, scalar
+normalization denominator $\sqrt{\|x\|_2^2/d_k+\epsilon_0}$ and $\epsilon_0\ge0$,
+$\|\operatorname{RMSNorm}_w(x)\|_2\le\sqrt{d_k}\|w\|_\infty$ whenever the
+operator is defined. RoPE is orthogonal, and a convex key blend preserves the
+larger of the two norm bounds. Thus fixed finite learned weights imply
+(5.1) for the post-RoPE normalized queries and keys, including the convex key
+blend in the released plain-reuse code. The bound changes if temperature,
+weights, key dimension, or an additive score bias grow with context. In
+particular, norm normalization does not imply a context-independent $A$
+across a family of differently scaled models.
+
+\paragraph{Theorem 5.2 (sharp robust readout price).} Suppose logits and query
+are held fixed on two histories, every distractor value is zero, and the
+needle value is respectively $u$ and $-u$, where $\|u\|_2=V>0$. A decoder
+which receives only the head output $y$ and side data identical on the two
+histories, and is $K$-Lipschitz in $y$, has worst-case reconstruction error at
+least
+\[
+ V(1-Kp_*)_+ .\tag{5.3}
+\]
+For this two-input family the bound is sharp. Under adversarial Euclidean
+readout noise of radius $\eta$, the sharp minimax reconstruction error is
+\[
+ V\left(1-K(p_*-\eta/V)_+\right)_+\quad(\eta<p_*V),
+ \qquad V\quad(\eta\ge p_*V).
+ \tag{5.4}
+\]
+In the second regime, even an unrestricted decoder cannot guarantee error
+strictly below $V$.
+
+\paragraph{Proof.} The clean outputs are $\pm p_*u$, separated by $2p_*V$.
+If both errors are at most $E$, the triangle inequality and Lipschitz bound
+imply $2V\le2E+2Kp_*V$. Attain equality by projecting onto $u/V$, multiplying
+by $K$, and clipping to $[-V,V]$. Under perturbations, the minimum distance
+between the two radius-$\eta$ balls is $2(p_*V-\eta)_+$. If they overlap the
+common observation makes the minimax error $V$ unavoidable, attained by the
+zero decoder. Otherwise projection, multiplication and clipping as above
+attain $V(1-K(p_*-\eta/V))_+$. \hfill$\square$
+
+Combining (5.1)--(5.4) gives a sharp conditional precision statement. For
+clean relative error at most $\varepsilon$, a Lipschitz readout needs
+$K\ge (1-\varepsilon)/p_*\ge(1-\varepsilon)(1+(n-1)e^{-2A})$. For robust
+relative error $<1$ against fixed absolute noise, necessarily
+$\eta<p_*V\le V/(1+(n-1)e^{-2A})$. If the noise model guarantees worst-case
+absolute resolution $\eta=2^{-b}R$ with fixed scale $R$, this forces
+\[
+ b>\log_2(R/V)+\log_2(1+(n-1)e^{-2A}).\tag{5.5}
+\]
+This is a robust fixed-scale precision wall, not an unconditional bit lower
+bound for all arithmetic. A uniform midtread quantizer of step $\Delta$ maps
+both $\pm p_*V$ to zero whenever $p_*V<\Delta/2$; in contrast a sign-only
+quantizer distinguishes them in this noiseless two-value experiment.
+
+\emph{Countermodel to a stronger claim.} If the logits are known and fixed,
+$y=p_*v_*$ with zero distractors permits exact recovery $y/p_*$ for every finite
+$n$, at arbitrary real precision. Even a correct sign classifier may suffice.
+A residual stream, a second head, context-dependent keys, an external state,
+or a nonlinear sharp normalization may carry or amplify the discriminating
+information. Hence the raw attention-mass wall is not a universal impossibility
+of exact sequence prediction. Theorem 5.2 identifies the extra restriction
+under which it becomes an actual end-to-end readout obstruction. This refines,
+but does not claim priority over, bounded-influence arguments of Hahn
+(\url{https://aclanthology.org/2020.tacl-1.11/}) and the normalization/focus
+exceptions described by Chiang--Cholak
+(\url{https://arxiv.org/abs/2202.12172}).
+
+\subsection{Exact credit transport through a growing chunk state}
+
+Chunk recurrence gives a sequence of differentiable maps
+$M_c=\mathcal F_c(M_{c-1},X_c)$, at a fixed input and parameter value. The
+states may have different dimensions $r_c$, since an archive grows. Set
+$J_c=D_{M_{c-1}}\mathcal F_c\in\mathbb R^{r_c\times r_{c-1}}$ and
+$P_{v,u}=J_vJ_{v-1}\cdots J_{u+1}$ for $v>u$. For a terminal scalar loss
+$\ell(M_v)$, exact BPTT gives
+\[
+ D_{M_u}\ell=P_{v,u}^{\mathsf T}\nabla\ell(M_v).\tag{5.6}
+\]
+When a loss is paid at every chunk its gradient is a sum of such transported
+cotangents, not the norm of one product. The gradient with respect to tied
+parameters also sums contributions from each injection into the recurrence;
+(5.6) is a statement about an intermediate state.
+
+\paragraph{Theorem 5.3 (directional BPTT law).} Define
+$s_c=\sup_{\|z\|=1}\|J_cz\|$ and
+$i_c=\inf_{\|z\|=1}\|J_cz\|$ (zero allowed). Then
+\[
+ \|P_{v,u}\|\le\prod_{c=u+1}^{v}s_c,\qquad
+ \inf_{\|z\|=1}\|P_{v,u}z\|\ge\prod_{c=u+1}^{v}i_c.
+ \tag{5.7}
+\]
+These inequalities follow by induction on a transported vector, and both are
+sharp even in dimension one. The maximal terminal-to-initial cotangent norm
+is exactly $\|P_{v,u}\|$, achieved along a singular direction. The lower bound
+on forward tangent expansion does not guarantee expansion of every
+terminal cotangent when dimensions grow; the latter can be orthogonal to the
+range of $P_{v,u}$.
+
+For example, uniform $s_c\le\rho<1$ implies exponential vanishing for every
+terminal cotangent in this interface, uniformly in inputs where the bound
+holds. Uniform $i_c\ge\rho>1$ gives exponential tangent expansion and some
+expanding terminal cotangent. Exact scalar products are classified by
+$\sum_c\log|J_c|$. More generally the finite-horizon exponent
+$\log\|P_{v,u}\|/(v-u)$ is an exact transport diagnostic; existence of its
+asymptotic limit or identification with an average of local exponents
+requires extra dynamical hypotheses. Even a zero asymptotic exponent allows
+unbounded subexponential growth or decay. For unitary or isometric tangents
+transport remains norm preserving.
+
+\paragraph{Sharp countermodels to per-step spectral heuristics.}
+For square matrices let
+\[
+ A=\begin{pmatrix}0&a\\0&0\end{pmatrix},\quad B=A^{\mathsf T},\quad a>1.
+\]
+Both have spectral radius zero, but alternating products $(AB)^j$ have norm
+$a^{2j}$. Conversely $A'=\operatorname{diag}(a,0)$ and
+$B'=\operatorname{diag}(0,a)$ each have norm $a$ but $A'B'=0$. A fixed Jordan
+block $D=\left(\begin{smallmatrix}1&1\\0&1\end{smallmatrix}\right)$ has
+spectral radius one and $D^j=\left(\begin{smallmatrix}1&j\\0&1\end{smallmatrix}\right)$;
+its norm grows at least $j$. Thus a local eigenvalue test, an average local
+operator norm, or the condition of spectral radius one is not a sharp
+stability classification for nonnormal switching products. The products
+(and where appropriate their invariant splittings) are the classification.
+
+\paragraph{The fresh archive qualification.} An append-only persistent
+history has a map of the form $\mathcal F(A,X)=(A,G(A,X))$ for its immutable
+archive component. Its Jacobian contains the identity block on $A$; hence
+its operator norm is at least one in the ordinary Euclidean coordinates.
+Even with vanishing derivatives through newly computed chunks, an old value
+may be reached through a direct archive-read path. A blanket claim that the
+whole LastKV memory suffers exponential gradient vanishing is therefore
+false. Equations (5.6)--(5.7) apply to the properly selected recurrent
+features and actual cotangent readouts, not an imagined fixed-state
+compression of the entire cache. A detached archive has a different
+computational graph. The public \texttt{modeling.py} is an inference-only
+implementation; it is evidence for the forward recurrence, not a training
+kernel from which gradients of trained checkpoints can be deduced.
+
+If the number of chunks is $m=\lceil T/C\rceil$, then a uniform per-chunk
+constant $\rho$ would produce the exponential factor $\rho^{m-1}$. This
+relates chunk size to credit-transport length under the stated bound, not to
+wall-clock time. The dependency chain requires $m$ sequential chunk
+advances in the specified schedule, whereas the actual cost of each advance
+includes attention, projection, memory traffic, and backpropagation. Training
+memory includes saved or recomputed activations and is not equal to the
+inference cache size.
+
+\subsection{Architecture resource taxonomy}
+
+Let $r_{\rm KV}=H_{\rm kv}(d_k+d_v)$ be one layer's stored KV scalars per token,
+$r_h$ the archived hidden width, $r_\lambda$ a latent cache width (including
+any separate positional key), and $b=\min(T,BC)$ the number of tokens in a
+completed recent buffer. Let $A_t$ count visible key positions for query
+position $t$, including its current position where applicable. The table
+records logical persistent storage in scalars, direct attention work in
+query--key pairs per query head, and block stages of the specified \emph{prefill schedule}. It does not assert lower bounds on all
+algorithms computing the same mathematical map.
+
+\begin{center}\small
+\begin{tabular}{p{.23\linewidth}p{.31\linewidth}p{.21\linewidth}p{.15\linewidth}}
+Architecture & Stored history (logical) & Direct pairs & Prefill stages\\\hline
+Full per-layer KV (incl. GQA)&$LT r_{\rm KV}$&$LT(T+1)/2$&$L$\\
+LastKV reuse / equal-size share&$[T+(L-1)b]r_{\rm KV}$&$LT(T+1)/2$&$\Theta(L\lceil T/C\rceil)$\\
+LastKV per-layer read projection&$T r_h + O(Lb r_{\rm KV})$&$LT(T+1)/2$ plus read transforms&same\\
+CLA ($g$ independent layer groups)&$gT r_{\rm KV}$&$LT(T+1)/2$ if dense&acyclic $O(L)$\\
+YOCO&$Tr_{\rm KV}+O(Ls)$&global cross-decoder pairs; prefill can skip cross layers for old positions&acyclic staged\\
+MLA&$LT r_\lambda$&dense latent-attention pairs if all positions retained&acyclic\\
+Eviction / fixed window&at most $Lw r_{\rm KV}$ plus policy state&$\sum_{\ell,t} A_{\ell,t}$&architecture-dependent\\
+Fixed-state recurrent / linear / SSM&$s$ (all persistent states counted)&not dense attention pairs&recurrent or parallel scan\\\hline
+\end{tabular}
+\end{center}
+
+Here $s$ denotes bounded auxiliary memory in the corresponding row; $w$
+is the retained-token budget. A sparse-read system can still store a full
+cache; then $w$ describes read work but not storage. Conversely a dynamic
+policy may require additional persistent information. GQA shares across
+query heads, CLA shares across layer groups, and MLA changes the latent
+per-token width: these are not automatically recurrent deep-to-shallow
+systems. YOCO uses an efficient self-decoder followed by a cross-decoder
+sharing its global cache (\url{https://arxiv.org/abs/2405.05254}), and its
+ability to skip older cross-decoder computations for prefill makes it
+incorrect to assign quadratic prompt-prefill work to every YOCO execution.
+CLA's adjacent-layer sharing is documented in
+\url{https://arxiv.org/abs/2405.12981}. A hybrid of these axes must be charged
+on every axis separately.
+
+\paragraph{Theorem 5.4 (exact work, storage and scaling accounting).}
+If all $L$ layers explicitly evaluate every dense causal pair in a
+teacher-forced sequence of $T$ tokens, then the exact number of visible
+query--key pairs across layers and $H$ query heads is
+\[
+ L H\sum_{t=1}^Tt=LH\,T(T+1)/2.\tag{5.8}
+\]
+Direct dot products and value aggregation use
+$\Theta(LH(d_k+d_v)T^2)$ arithmetic operations, excluding projections and
+feed-forward layers. Caching changes how each key/value is obtained, not
+which pairs this computation uses. For a standard one-shared-history
+layout with a previous-layer buffer and logical aliasing of the deepest
+layer, the persistent-boundary count is exactly
+\[
+ M_{\rm shared}=r_{\rm KV}(T+(L-1)b),\qquad
+ M_{\rm full}=r_{\rm KV}LT.\tag{5.9}
+\]
+Proof: count each of the $T-b$ older tokens once and each of the $b$
+buffered tokens $L$ times. This counts unique logical entries. The public
+reuse implementation concatenates old and new caches; its previous chunk
+can retain a separate last-layer tensor after concatenation. Allocation,
+views, redundant copies, and temporary arrays can therefore change
+physical byte counts from (5.9).
+
+For the \texttt{perlayerkv} concept, archiving a hidden vector of width
+$r_h$ instead of an already projected shared KV vector changes the per-token
+memory scale. If a chunk implementation directly rematerializes dense
+receiving-layer KV projections of all old hidden vectors once per chunk,
+then, for $T=mC$, the total number of old-token rematerializations is
+$\sum_{c=1}^m(c-1)C=Cm(m-1)/2$ per receiving layer. With a conventional dense
+projection this gives work of order $Lr_hr_{\rm KV}T^2/C$. Reprojection at
+every individual decoding step instead gives order $Lr_hr_{\rm KV}T^2$.
+Persistently caching materialized projections replaces repeat work by
+layer-indexed KV storage. These are costs of specified schedules, not a
+universal tradeoff lower bound: for purely linear, position-independent
+receiving maps $k=W_Kh$, $v=W_Vh$, algebraically
+\[
+ \langle q,W_Kh\rangle=\langle W_K^{\mathsf T}q,h\rangle,
+ \qquad\sum_i p_i W_Vh_i=W_V\sum_i p_i h_i.
+\]
+Such a factorization changes the direct attention dimensions and can avoid
+per-token online projection entirely. Position-dependent rotations and
+nonlinear normalization generally obstruct this particular folding. The
+memory and compute costs must be evaluated on the actual implementation.
+
+The corresponding interface and position distinctions are summarized below.
+The number of accessible scalars is an upper bound on a linear archive's
+rank, not a lower bound on the information actually encoded by trained
+weights. All bit budgets assume fixed finite precision and include auxiliary
+state; the same total budget can be assigned in different ways.
+\begin{center}\small
+\begin{tabular}{p{.25\linewidth}p{.36\linewidth}p{.27\linewidth}}
+Architecture & Archive capacity interface & Shift caveat\\\hline
+Full / GQA & $Lr_{\rm KV}$ scalars per retained token; GQA ties head channels & Relative-position kernels may be shift-equivariant\\
+LastKV reuse / share & $r_{\rm KV}$ old-token shared coordinates; recent full buffer & Fixed chunk partition introduces seam dependence\\
+LastKV per-layer & $r_h$ old hidden coordinates, different receiving maps & Same chunk seam, plus receiving maps\\
+CLA / YOCO / MLA & Storage widths from their separate depth-group, shared-cache, or latent interfaces & Architecture and positional scheme determine equivariance\\
+Eviction / sparse & Retained coordinates plus controller state; arbitrary dropped information need not survive & Eviction rules may depend on absolute position\\
+Fixed state & Total $s$ coordinates, not $s$ independent coordinates per token & Time-homogeneous recurrence may be shift-covariant with matched initial state\\\hline
+\end{tabular}
+\end{center}
+
+The universal information floor of earlier chapters concerns the number of
+bits in all persistent states, not the presence of a specific cache tensor.
+It does not imply dense $\Omega(T^2)$ computation for all algorithms. For
+example, with constant keys a prefix sum suffices to compute the exact
+average values, and fixed-window direct work scales as $O(Tw)$. Approximate
+streaming attention itself has nontrivial dimension/precision-dependent
+upper and lower bounds, see
+\url{https://arxiv.org/abs/2502.15955} and
+\url{https://arxiv.org/abs/2606.07205}. The taxonomy is a coordinate-wise
+resource accounting theorem, with distinct task-dependent lower bounds,
+not a total ordering of representational ability.
+
+Chunk alignment is anchored at the original prefix (as in the public
+implementation). Retaining absolute positions alone does not imply shift
+equivariance. Full attention with only relative position features and a
+correspondingly translated mask can be position-shift equivariant; learned
+absolute positions, anisotropic positional transformations, a changing
+prefix boundary, or non-equivariant eviction policies can break it.
+Chunk-sharing schedules can break equivariance under shifts not divisible
+by $C$, except when parameters or data make boundary distinctions irrelevant.
+No signed or unsigned shift claim holds for all trained architectures.
+
+\paragraph{Corollary (context rebound, with exact constants).}
+At fixed chunk and buffer size, for a $k$-fold extension of a very long context
+($T\gg BC$) with unchanged shared width and dense pair evaluation,
+\[
+ \frac{M_{\rm shared}(kT)}{M_{\rm full}(T)}
+ =\frac{k}{L}+\frac{(L-1)BC}{LT},\qquad
+ \frac{kT(kT+1)}{T(T+1)}=k\frac{kT+1}{T+1},
+\]
+when the buffer is full. Thus a $10$-fold extension approximately restores
+the old full cache only for $L\simeq10$ (and matching widths), not for an
+arbitrary $L$; pair work tends to $100$ times and chunk advances to ten times
+for a fixed $C$. The necessary score gap in (5.2) increases exactly by
+$\log((kn-1)/(n-1))$, tending to $\log k$ for long context. At fixed marginal
+head dimension and norm bound, extra context can therefore spend a memory
+saving on work and on readout robustness requirements. This is a conditional
+resource rebound, not a claim about inevitable consumer demand or measured
+training throughput.
+
+\paragraph{Relation to existing theory and measured LastKV.}
+The original project blog
+(\url{https://zefancai.com/en/blog/lastkv/}) explicitly separates inference
+cache accounting from training memory and states that its dense attention
+retains all token positions. The released code
+(\url{https://github.com/Zefan-Cai/LastKV/blob/main/llm/src/lastkv/llm/modeling.py})
+is the plain-reuse inference implementation, not all training variants.
+Theoretical communication-complexity and parallelism separations already appear in Sanford--Hsu--Telgarsky \cite{sanford}, Peng--Narayanan--Papadimitriou \cite{peng}, Merrill--Sabharwal \cite{merrill}, Jelassi et al.\ \cite{jelassi}, and Bhattamishra et al.\ \cite{bhatt}.
+The 2026 shared-cache pointer
+chasing paper (\url{https://arxiv.org/abs/2604.17935}) proves a max-type
+depth/cache lower bound under its controller hypotheses; its multiplicative
+product improvement is conjectural. Do not turn a DAG depth count into an
+unconditional computational-class separation. Temporal middle-layer
+recurrence (\url{https://arxiv.org/abs/2607.15178}) and related recurrent
+architectures likewise anticipate the value of feedback paths without
+implying that every sequence task benefits from their inclusion. The
+new synthesis here is the exact interface-local readout price and its
+interaction with the cache scope, nonnormal credit products, and explicit
+accounting conventions; the component tools are classical and no priority
+is claimed over general bounded-influence, BPTT, or communication arguments.
