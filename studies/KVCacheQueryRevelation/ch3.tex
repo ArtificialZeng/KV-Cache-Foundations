@@ -1,0 +1,91 @@
+\section{Redundant archives, randomness and approximate access}
+The one-cell argument depends exactly on saturation. When $r+bs>n$, changing one cell may leave the code image. A repetition code already demonstrates the failure. A different principle controls arbitrary redundancy without requiring valid single-cell perturbations.
+
+For $t\ge0$, let
+\[
+ D(r,s,b,t)=2^r\sum_{j=0}^{\min(t,s)}
+ \binom{s}{j}(2^b-1)^j.
+\]
+The quantity counts a universal spanning family, not the actual number of dimensions of any particular representation.
+\begin{lemma}[Adaptive-read function space]\label{lem:space}
+Fix any encoding of $x$ into the prescribed state and cells. For any deterministic protocol which makes at most $t$ slow-cell reads on every input, the real output functions of $x$ for all possible public queries lie in a common subspace of $\R^{\{0,1\}^n}$ of dimension at most $D(r,s,b,t)$. This also holds if the algorithm can write cells during the query.
+\end{lemma}
+\begin{proof}
+For each cell alphabet of size $2^b$, select the constant function and indicators for all except one symbol. These form a basis of its real functions. For the fast state allow all $2^r$ indicator functions (padding invalid states creates no difficulty). Let the common spanning family consist of one fast-state indicator times products of at most $t$ nonconstant basis functions from distinct cells, composed with the actual encoding. Each leaf in a deterministic decision tree is described by the fast state and a conjunction of at most $t$ initial-cell symbol tests. A repeat read of a cell adds no new condition. A read of a previously written cell is determined by the observed values, since writes are deterministic functions of the query and earlier transcript. Expand each leaf indicator in the spanning family and combine with its output value. The number of spanning functions is $D$; restricting to the actual encoding image can only decrease dimension.
+\end{proof}
+
+\begin{theorem}[General adaptive read-precision law]\label{thm:dimension}
+Let $x,u$ be independently uniform in $\{0,1\}^n$. Allow an arbitrary encoding and randomized adaptive protocol. Denote by $T$ its read count and by $\delta$ its average probability of failing to output $F_x(u)$ within strict half-gap accuracy. For every integer $t\ge0$,
+\[
+ \boxed{\quad
+ \Pp(T\le t)\le 2\delta+
+ \sqrt{\min\{1,D(r,s,b,t)/2^n\}}.
+ \quad}
+\]
+In particular
+\[
+ \E T\ge(t+1)\left(1-2\delta-
+             \sqrt{\min\{1,D(r,s,b,t)/2^n\}}\right)_+.
+\]
+For a deterministic exact protocol with worst-case read count $t$, one necessarily has $D(r,s,b,t)\ge2^n$. The same necessary inequality holds for a zero-error randomized protocol with a worst-case cap almost surely.
+\end{theorem}
+\begin{proof}
+Fix independent random coins, including preprocessing coins. Stop the deterministic reader after $t$ reads if it has not returned yet. Output $0$ in that event; otherwise convert its estimated sum into a parity sign $\pm1$ by rounding (any deterministic sign rule on invalid estimates is allowed). For each mask $u$ let $f_u$ be the resulting function, with $|f_u|\le1$. In the uniform inner product over $x$, the characters $\chi_u(x)=(-1)^{u\cdot x}$ form an orthonormal basis: the average of any nonconstant character is zero by flipping a coordinate with nonzero exponent. All $f_u$ lie in the same subspace $V_t$ by Lemma~\ref{lem:space}. If $\Pi$ projects orthogonally to this subspace, Cauchy--Schwarz gives
+\[
+ \langle f_u,\chi_u\rangle
+ \le \|\Pi\chi_u\|_2,\qquad
+ 2^{-n}\sum_u\|\Pi\chi_u\|_2^2
+ =2^{-n}\dim V_t.
+\]
+Apply Cauchy--Schwarz to the sum. The average correlation is at most $\sqrt{\min(1,D/2^n)}$. On every accuracy-success event at which the reader returns by $t$, the decoded parity equals $\chi_u$ by Theorem~\ref{thm:read}. The sign product is at least $-1$ on each other completed event, and zero on truncation. Therefore the average correlation is at least $\Pp(T\le t)-2\delta$. Average over coins to obtain the first bound, and multiply the tail by $t+1$ for the second. For exact bounded read count, the entire orthonormal basis must belong to $V_t$, giving the dimension necessity directly. Fixing a good seed as before handles the zero-error case.
+\end{proof}
+Notice that the theorem applies to a distribution of input pairs, not a simultaneous accuracy guarantee against adaptive adversarial masks. The lower bound nevertheless permits the algorithm itself to adapt its read locations to the stored values and queries. The exponential number of possible public masks is essential; the result does not contradict the much harder problem of superlogarithmic cell-probe lower bounds for many polynomial-size query families.
+
+\begin{corollary}[Amortized random late queries under redundancy]\label{cor:amort}
+For $P$ sequential independent uniform masks, irrespective of inter-query re-encoding, let $\bar\delta$ be the average output-failure probability and $T_{\rm total}$ the total reads. Then
+\[
+ \E T_{\rm total}\ge P(t+1)
+ (1-2\bar\delta-\sqrt{\min(1,D/2^n)})_+.
+\]
+\end{corollary}
+\begin{proof}
+Condition only on earlier \emph{public masks} and independent random coins, not on earlier archive-dependent outputs. The archive is still uniform, the retained representation can be any function of it, and the next mask is uniform. Apply Theorem~\ref{thm:dimension}, sum, and use convexity of the positive part. Inter-block read costs are nonnegative.
+\end{proof}
+At saturation the fraction $D/2^n$ is exactly the lower-tail probability of a binomial random variable with $s$ trials and success probability $1-2^{-b}$. Theorem~\ref{thm:fusion} is sharper for zero error: it gives the exact finite mean rather than a bound on a truncated protocol. For example, with $b=1$ the optimum exact expected number is $s/2$; a claim that every random query needs nearly all bits would be false.
+
+\subsection{Constructive redundancy frontier}
+\begin{theorem}[Block-table tradeoff]\label{thm:table}
+Let $n=r+mg$ and let $b\ge\lceil\log_2(g+1)\rceil$. Keep the first $r$ bits resident. Partition the rest into $m$ blocks of $g$ bits. Store the integer subset sum for each nonempty mask in each block. This uses exactly $s=m(2^g-1)$ slow cells and answers every query in at most $m$ reads. For $p$ simultaneous queries, a block needs at most one read for each distinct nonempty restriction among the $p$ masks, or it can use any separately stored raw representation if available and counted. With just the table the expected reads of this distinct-mask scheme equal
+\[
+ m(2^g-1)\big[1-(1-2^{-g})^p\big].
+\]
+No latent state or uncounted table is used.
+\end{theorem}
+\begin{proof}
+A restricted mask selects one public address in its block; if empty, the contribution is zero. Add the fetched integer sums and the fast-state bits selected by the query. The maximum stored integer is $g$, which fits the word. Repeated restricted masks fetch the same address once per simultaneous block. For every fixed nonempty restriction, its probability of occurrence among $p$ independent masks is $1-(1-2^{-g})^p$, even conditional on any archive. Sum indicators.
+\end{proof}
+\begin{corollary}[Matching order with substantial redundancy]\label{cor:order}
+In this family take $g\ge6$ and $\lceil\log_2(g+1)\rceil\le b\le g$, $r<n$. Any deterministic exact query protocol on $s=m(2^g-1)$ cells needs more than $m/4$ reads in the worst case. The table upper bound $m$ is within a factor four. More precisely, for $t\le m/4$,
+\[
+ D(r,s,b,t)/2^n\le 2^{-mg/4}.
+\]
+This gives a corresponding randomized tail lower bound via Theorem~\ref{thm:dimension}.
+\end{corollary}
+\begin{proof}
+For $z=2^{-g-b}\in(0,1)$, the binomial generating sum gives
+\[
+ \sum_{j\le t}\binom{s}{j}(2^b-1)^j
+ \le z^{-t}(1+(2^b-1)z)^s
+ \le 2^{(g+b)t}e^{m}.
+\]
+The last inequality uses $(2^b-1)z<2^{-g}$ and $s< m2^g$. Thus $\log_2(D/2^r)\le2gt+m/\log 2$. For $t\le m/4$, $g\ge6$, use $1/\log 2<3/2\le g/4$ to bound this by $3mg/4$. Subtract $n-r=mg$. The worst-case assertion follows from the dimension necessity, and the tail statement follows directly.
+\end{proof}
+The tables provide a genuine read--space tradeoff with answers computed in ordinary word arithmetic. It is not a tight closed-form tradeoff for every $(r,s,b,n)$, and for large $p$ the block-table method can be worse than scanning a packed raw archive. Query adaptivity, storage redundancy, query lookahead and output precision cannot be collapsed into one memory-compression factor.
+
+\subsection{A mixed bank lower bound}
+\begin{proposition}[Depth-sharing bank cut]
+Suppose $L$ archives $x^{(1)},\ldots,x^{(L)}\in\{0,1\}^n$ are arbitrary and independently chosen. Future queries include arbitrary masks for each specified bank, and answers satisfy Theorem~\ref{thm:read}'s strict accuracy. A joint encoding with $r+bs<Ln$ cannot answer all future queries without an additional archive-dependent side channel. If simultaneous public queries instead include arbitrary masks over the concatenation of the $L$ banks, using the $2Ln$-token construction of Theorem~\ref{thm:read}, all the preceding read laws hold with $n$ replaced by $Ln$.
+\end{proposition}
+\begin{proof}
+The singleton queries of all banks distinguish every concatenated binary archive, proving the cut by cardinality. A concatenated full mask is literally the same carrier at size $Ln$ and tolerance $3/(10Ln)$, so the read laws apply directly. Arbitrary single-bank queries alone do not include these mixed masks; no such read-law reduction is asserted for them.
+\end{proof}

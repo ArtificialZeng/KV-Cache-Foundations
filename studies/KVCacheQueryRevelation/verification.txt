@@ -1,0 +1,6 @@
+Attention subset-sum and finite precision: 87,476 assertions PASS
+Nonlinear encoding fibers and fusion: 2,943,930 assertions PASS
+Optimal adaptive bit-probe decision trees: 2,374 assertions PASS
+Orthogonal dimension and redundant block tables: 57,652 assertions PASS
+Precision and moment compression: 29,418 assertions PASS
+TOTAL: 3,120,850 exact supporting assertions PASS

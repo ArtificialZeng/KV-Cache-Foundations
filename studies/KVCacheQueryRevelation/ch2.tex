@@ -1,0 +1,64 @@
+\section{The exact information-saturated revelation law}
+\subsection{A nonlinear encoding cannot conceal its fibers}
+Define $p$ to be the number of simultaneously revealed masks in one query block. The distribution for that block consists of $p$ independent uniform binary masks, independently of $x$ and all earlier queries. The archive need not be random in the next theorem. Exactness means correctness for every archive and every mask collection, or strict uniform precision as in Theorem~\ref{thm:read}.
+
+\begin{theorem}[Exact fusion law]\label{thm:fusion}
+Suppose $r+bs=n$, with integers $r,s\ge0$, $b\ge1$. In Definition~\ref{def:interface}, the optimum expected number of slow-cell reads for $p\ge1$ simultaneously revealed queries, for exact subset sums (or the attention readout at strict half-gap precision), is
+\[
+ \boxed{\quad s(1-2^{-bp}).\quad}
+\]
+The lower bound holds for every fixed archive $x$, against arbitrary nonlinear preprocessing, adaptive deterministic probes, and zero-error randomized protocols. The same value is achievable simultaneously for every $x$ by packing the first $r$ bits in the fast state and the remaining bits in consecutive $b$-bit words. If $s>0$, the optimum worst-case number of reads for a block is exactly $s$.
+\end{theorem}
+\begin{proof}
+First fix an exact deterministic protocol. Since all singleton answers determine $x$, the combined encoding is injective. The domain and codomain both have exactly $2^n$ elements, thus it is a bijection. Write its inverse as $D(z)$, where $z$ ranges over every possible state and slow-cell string. Fix $x$ and its encoded string $z$, and fix a cell $j$. For any $a\in\{0,1\}^b$ replace only cell $j$ in $z$ by $a$; bijectivity ensures a distinct valid archive $D(z^{j\leftarrow a})$ for each of the $2^b$ alternatives. Let $W_j(z)$ be the binary linear span of the differences $D(z^{j\leftarrow a})-x$ in $\F_2^n$. This span contains $2^b$ distinct vectors, hence $\dim W_j(z)\ge b$.
+
+If the actual execution does not read the initial content of cell $j$, the transcript reproduces identically for every one of these alternatives: the fast state matches, every other initial cell matches, and any newly written cell depends only on the already observed transcript. Induction over the operations proves this even if cell $j$ is overwritten before being probed. Consequently all $p$ outputs agree on all the alternatives. Their parities agree, so every mask is orthogonal to $W_j(z)$. A uniform binary mask belongs to that orthogonal subspace with probability $2^{-\dim W_j(z)}\le2^{-b}$. Independence of the $p$ masks bounds the probability that cell $j$'s original content is not read by $2^{-bp}$. Summing the indicators of distinct initial cells read yields the lower bound. Reads of overwritten copies and repeated reads can only increase cost.
+
+For the upper bound, a packed word need be read exactly when some mask has a nonzero entry on its $b$ coordinates. A word with every mask zero contributes nothing. Each block of masks therefore skips that word with probability $2^{-bp}$. Compute all partial sums from each fetched word, using free scratch and computation, and compute the public denominators at the end. Exact output and the displayed mean follow.
+
+For worst case, the packed scheme reads no more than $s$ cells. To see the lower bound without incorrectly assuming a common worst mask for all archives, regard each binary character of $x$ as a function of its encoding. Any protocol using at most $s-1$ initial reads on all $x,u$ expresses all $2^n$ characters in the span of functions of the fast state and at most $s-1$ distinct slow cells. That span has dimension at most $2^r[(2^b)^s-(2^b-1)^s]<2^n$: expand the indicators of one alphabet into a constant and $2^b-1$ nonconstant basis functions, and expand each decision-tree leaf. This contradicts orthogonality of the characters. For a block, set every other mask to zero, which reduces to the single-mask problem. The zero-error randomized case follows by fixing coins in the probability-one intersection of the correctness events for this finite input domain, then averaging the lower bound.
+\end{proof}
+
+\begin{corollary}[When nonlinear preprocessing attains equality]
+For fixed $z$, if a saturated exact protocol attains the mean in Theorem~\ref{thm:fusion}, every one-cell difference span $W_j(z)$ must have dimension exactly $b$, and cell $j$ is skipped precisely on the masks lying in $W_j(z)^\perp$ for all $p$ queries (outside a null event for randomized protocols). Thus the underlying one-cell fibers are affine $b$-flats in the binary archive cube. Affine-flat fibers alone are only a necessary condition for attaining the whole joint protocol's optimum: they need not give a feasible query algorithm that skips all those cells without knowing $x$.
+\end{corollary}
+\begin{proof}
+In the proof, a strict inequality $\dim W_j>b$ makes its expected-read lower bound strictly greater, and any missing skip event within its annihilator also increases the mean. Necessity follows by summing nonnegative deficits. A set of $2^b$ distinct points contained in an affine $b$-flat is the entire flat.
+\end{proof}
+
+\begin{proposition}[A stronger fixed-encoding obstruction for sums]\label{prop:edge}
+For a saturated encoding write
+\[
+ c_j(z)=2^{-n}\#\{u:\ S_u(D(z^{j\leftarrow a}))=S_u(x)
+                 \text{ for every }a\}.
+\]
+At archive $x$ the mean read count is at least $s-\sum_j c_j(z)^p$. If the real linear span of the fiber differences has dimension $d_j^{\R}$, then $c_j(z)\le2^{-d_j^{\R}}$. In particular when $b=1$, the alternative archive differs in $h\ge1$ coordinates, of which $a$ are positive differences. Then
+\[
+ c_j(z)=2^{-h}\binom{h}{a}.
+\]
+This equals $1/2$ only for a one-coordinate flip or a two-coordinate exchange of opposite bits. All other flips force a strictly greater local mean lower bound than the information-saturated optimum. These are necessary equality conditions for sum readout, not merely parity.
+\end{proposition}
+\begin{proof}
+A skipped original cell requires all outputs to agree on its entire fiber, as before, so all $p$ masks must belong to this set. A system of real homogeneous equations of rank $d_j^{\R}$ has $d_j^{\R}$ pivot coordinates determined by the other $n-d_j^{\R}$ coordinates; at most $2^{n-d_j^{\R}}$ Boolean masks solve it. For a one-bit cell, if the positive and negative supports have sizes $a$ and $h-a$, a zero difference selects equally many from both. The count on those supports is $\sum_{k}\binom ak\binom{h-a}k=\binom ha$, by the binomial convolution identity. All other coordinates are free. The maximum central binomial fraction is $1/2$ at $h=1,2$ and is strictly smaller for $h\ge3$: the two-step ratio of central fractions is $(2j+1)/(2j+2)<1$ from size $2j$ to size $2j+2$; the odd fractions equal the next even fraction. For $h=2$ only opposite signs achieve the maximum. This proves the claim.
+\end{proof}
+For instance, on two archive bits take the invertible nonlinear-looking (in fact binary-linear) encoding inverse $D(z_1,z_2)=(z_1,z_1\oplus z_2)$, no fast state. At $z=(0,0)$, the first-cell alternative differs in both positive coordinates and $c_1=1/4$, while $c_2=1/2$. For one mask every correct sum protocol therefore reads at least $5/4$ cells in expectation at that archive, compared to the global optimum $1$. Even invertibility and affine one-cell binary fibers do not suffice for optimal sum traffic.
+\subsection{Online revelation, arbitrary re-encoding and fusion}
+\begin{theorem}[Exact cumulative revelation frontier]\label{thm:seq}
+In the saturated interface, partition $P=\sum_{a=1}^J p_a$ uniform independent masks into $J$ successive blocks with $p_a\ge1$. Each block must be answered before the next block is revealed; archive-independent public schedules and random seeds are permitted. The minimum expected slow reads, even with arbitrary adaptive re-encoding between blocks, is
+\[
+ R(p_1,\ldots,p_J)=s\sum_{a=1}^J(1-2^{-bp_a}).
+\]
+In particular $P$ sequentially revealed masks require $Ps(1-2^{-b})$, whereas revealing them together requires $s(1-2^{-bP})$. Their ratio lies in $[1,P]$ and tends to $P$ as $b\to\infty$ at fixed $P$.
+\end{theorem}
+\begin{proof}
+Fix all prior masks and a deterministic seed. Immediately before a block, the retained state is again a function of $x$ into the same finite string space. It is injective because every possible singleton mask can be presented next, counted state is the entire archive-dependent input, and the algorithm must answer for every $x$. Past answers cannot be treated as free read-only memory. Thus the representation is bijective, irrespective of how it was rewritten. New independent masks meet Theorem~\ref{thm:fusion}'s hypotheses. Conditional expectation and summation prove the bound, using nonnegative read costs between blocks. The fixed packed-data scheme meets it with unchanged storage. The ratio follows from $1-a^P=(1-a)\sum_{j=0}^{P-1}a^j$ with $a=2^{-b}$. Random coins are handled as in Theorem~\ref{thm:fusion}.
+\end{proof}
+A physical implementation with small fast scratch might require additional reads or output writes even in a simultaneous block; the ideal interface grants the scratch. Thus the full-lookahead cost is a mathematical optimum of the stated interface. In a layer-by-layer decoder, future queries may depend on previous outputs, which prevents treating them as given. The above independence hypothesis gives an explicit family of late queries, not a claim that every dependent sequence has this cost. The repeated-query example in Section 1 shows that such a claim cannot hold.
+
+\begin{remark}[Countermodel to universal traffic saving]
+For $P=10$, $b=8$, and $s=n/b$ (no fast residency), the exact quotient of sequential and simultaneous expected read costs is
+\[
+ \frac{10(255/256)}{1-256^{-10}}>9.96.
+\]
+The archive occupies exactly the same $n$ bits in both cases. This separates vertical query lookahead from an ordinary shared-cache allocation, independently of all attention arithmetic. It does not assert that a real ten-layer model has independent masks or that its HBM occupancy is information-saturated.
+\end{remark}

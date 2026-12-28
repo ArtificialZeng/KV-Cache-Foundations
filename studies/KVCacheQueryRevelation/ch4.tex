@@ -1,0 +1,77 @@
+\section{When the barrier disappears: precision and dimension}
+The preceding results are robust against arbitrary nonlinear encodings but not against changing the task. This section separates three regimes that are easy to conflate: average coarse accuracy, uniform coarse accuracy, and fixed-dimensional smooth query families.
+
+\begin{theorem}[Coarse mean sketch]\label{thm:mean}
+For any fixed archive $x$, store only its sum $w=\sum_i x_i$, requiring $\lceil\log_2(n+1)\rceil$ bits. For a uniform mask $u$, return
+\[
+ \widehat F_x(u)=\frac{3 |u|w}{n(4n+|u|)}.
+\]
+For $n\ge2$,
+\[
+ \E_u|F_x(u)-\widehat F_x(u)|^2\le \frac{9}{256(n-1)}.
+\]
+The same bound holds conditionally on any fixed mask size $m$. Thus for any positive tolerance $\epsilon$, failure probability is at most $\min(1,9/[256(n-1)\epsilon^2])$, with no slow reads if the sum resides in fast memory.
+\end{theorem}
+\begin{proof}
+Conditional on $m$, the mask is a uniform subset of size $m$. Its subset sum has mean $mw/n$ and variance
+\[
+ m\frac{w}{n}(1-\frac{w}{n})\frac{n-m}{n-1}.
+\]
+Indeed each indicator has mean $m/n$ and each pair of distinct indicators has joint mean $m(m-1)/(n(n-1))$; expanding the sum gives the formula including $m=0,n$. Bound $w/n(1-w/n)\le1/4$ and $m(n-m)\le n^2/4$, then multiply by $9/(4n+m)^2\le9/(16n^2)$. Markov's inequality for the squared error proves the probability statement.
+\end{proof}
+For $n=1$, the sum itself stores $x$ and is exact. This positive theorem works even for deterministic archives, provided the mask is independent and uniform. It falsifies any dimension-free constant-error extension of the *distributional* fine-precision read floor on this carrier. A worst-case uniform guarantee remains different.
+
+\begin{theorem}[Uniform precision and state packing]\label{thm:packing}
+If a deterministic encoding of $x$ into $B$ bits (including all accessible persistent private state) permits uniform absolute error at most $\epsilon$ for every mask, then for any integer $d\in[1,n]$ with $3d/(10n)>2\epsilon$,
+\[
+ B\ge n-\log_2\left(\sum_{j=0}^{d-1}\binom{n}{j}\right).
+\]
+In particular, at every fixed $\epsilon<3/40$, the state requirement is linear in $n$ (with a positive constant depending on $\epsilon$).
+\end{theorem}
+\begin{proof}
+For $x,y$ of Hamming distance $h$, at least $h/2$ positions have the same direction of nonzero difference. Choose the mask supported exactly on those positions (or all positions with that direction). The difference of their subset sums has absolute value at least $h/2$, and the output difference is at least $3h/(10n)$ by Theorem~\ref{thm:read}. If $h\ge d$, the assumed tolerance prevents a common encoding by the triangle inequality. Greedily choose a binary string and remove its Hamming ball of radius $d-1$, repeating until the cube is covered. This produces a distance-$d$ family of size at least $2^n/\sum_{j<d}\binom nj$. All their encodings are distinct. For the final assertion choose a fixed $a$ with $20\epsilon/3<a<1/2$ and $d=\lceil an\rceil$. The ball sum is at most $2^{nH_2(a)}$ for $a\in(0,1/2)$, where $H_2(a)=-a\log_2a-(1-a)\log_2(1-a)$: multiply terms by $a^j(1-a)^{n-j}$, which are at least $a^{an}(1-a)^{(1-a)n}$ for $j<d$, and bound the whole binomial probability by one. Since $H_2(a)<1$, the linear bound follows.
+\end{proof}
+Here $B$ counts both fast and slow state; this is a storage bound and not a per-query slow-read lower bound at constant precision. It applies even to a decoder granted every bit of its representation. The distinction between average and uniform accuracy is indispensable.
+
+\subsection{A finite-bit positive regime in fixed key dimension}
+We now use a more general family with $N$ tokens, keys $k_i\in\R^d$, $v_i\in[-V,V]$ and query $q\in\R^d$, where $|q^Tk_i|\le A$. Define
+\[
+ F(q)=\frac{N^{-1}\sum_i e^{q^Tk_i}v_i}{N^{-1}\sum_i e^{q^Tk_i}}.
+\]
+We retain key moments and mixed value moments, not a compressed list of tokens. This constructive regime is a basic polynomial-method specialization, not a claimed novelty over the sophisticated streaming attention results of \cite{chen,anisotropy}.
+\begin{theorem}[Uniform moment sketch with explicit precision]\label{thm:moment}
+Let $p\ge0$ be an integer and $\zeta=e^A A^{p+1}/(p+1)!$. If $\zeta<e^{-A}$, the real moments
+\[
+ M_\alpha=N^{-1}\sum_i k_i^\alpha,
+ \qquad U_\alpha=N^{-1}\sum_i k_i^\alpha v_i,
+ \qquad |\alpha|\le p
+\]
+allow query-independent compression to $2\binom{d+p}{p}$ scalar statistics, with uniform output error at most
+\[
+ E_p=\frac{2V\zeta}{e^{-A}-\zeta}.
+\]
+Under a common integer fixed-point representation $k_{ij}=a_{ij}/D$, $|a_{ij}|\le H$, $v_i=c_i/D_v$, $|c_i|\le H_v$, the moments can be stored exactly in
+\[
+ \binom{d+p}{p}\left(
+ \lceil\log_2(2N H_*^p+1)\rceil+
+ \lceil\log_2(2N H_*^p H_{v,*}+1)\rceil
+ \right)
+\]
+bits plus the public denominators and $N$, with $H_*=\max(1,H)$ and $H_{v,*}=\max(1,H_v)$. There are no slow reads when these statistics reside in fast memory. For fixed $d,A,V$ and fixed positive tolerance, $p$ can be chosen independently of $N$. With fixed input quantization the displayed storage is $O(\log N)$ bits.
+\end{theorem}
+\begin{proof}
+Use $P_p(z)=\sum_{j=0}^p z^j/j!$ with $|e^z-P_p(z)|\le\zeta$ for $|z|\le A$ by Taylor's theorem. The multinomial expansion is $P_p(q^Tk)=\sum_{|\alpha|\le p} q^\alpha k^\alpha/\alpha!$. The denominator estimate $B_p$ and numerator estimate $C_p$ are obtained by contracting the moments with these coefficients. The true $B\ge e^{-A}$, $|C|\le VB$, and $|B-B_p|\le\zeta$, $|C-C_p|\le V\zeta$. Thus $B_p\ge e^{-A}-\zeta>0$. Subtract $C_p/B_p-C/B$ and use the triangle inequality to obtain $E_p$. For storage, keep exact signed integers $\sum_i a_i^\alpha$ and $\sum_i a_i^\alpha c_i$; their magnitudes are bounded by $NH_*^p$ and $NH_*^pH_{v,*}$ respectively, so the stated bit counts suffice. The standard multinomial count gives $\binom{d+p}{p}$. Positivity of $B_p$ and factorial decay allow $p$ chosen as asserted. This bound concerns ideal arithmetic of the rational sketch contraction (rational queries yield rational outputs), not arbitrary fixed-precision roundoff.
+\end{proof}
+
+\begin{corollary}[Exact finite key alphabet]
+If all possible keys belong to a known public alphabet of $K$ vectors, retain one multiplicity and one value sum per key. All future attention outputs are then reconstructed exactly, with no slow reads once the $2K$ statistics are resident. For fixed-point values of magnitude at most $H_v/D_v$, these counts and sums use at most
+\[
+ K\big(\lceil\log_2(N+1)\rceil+
+         \lceil\log_2(2NH_v+1)\rceil\big)
+\]
+bits, apart from public parameters.
+\end{corollary}
+\begin{proof}
+Group numerator and denominator by equal keys and use their common exponential weight. The count range is $0,\ldots,N$, and integer sum range is $-NH_v,\ldots,NH_v$.
+\end{proof}
+The dimension in Theorem~\ref{thm:read} grows with the archive. Our moment theorem does not compress that family to a constant number of statistics. Conversely, the fine-precision cell bound cannot be extrapolated to all fixed-width heads. These positive and negative boundaries specify what must be checked before interpreting a hardware claim about cross-layer sharing.

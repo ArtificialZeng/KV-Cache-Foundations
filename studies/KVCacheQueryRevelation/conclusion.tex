@@ -1,0 +1,22 @@
+\section{Synthesis: a four-axis access frontier}
+Let $n$ now count independent private archive bits, not raw float slots. The measured quantity is slow-cell reads and not total data movement. In the following ledger every row specifies its own hypotheses. A reduction in raw storage can be compatible with any one of these rows, depending on actual accessible information and the timing of future queries.
+
+\begin{center}
+\small
+\begin{tabular}{p{0.26\linewidth}p{0.32\linewidth}p{0.32\linewidth}}
+\toprule
+Regime & Lower boundary & Attainment or escape\\
+\midrule
+Saturated state, exact/readout half-gap & $s(1-2^{-bp})$ mean; $s$ worst case & Direct bit packing; block fusion\\
+Saturated state, masks revealed online & $s\sum_a(1-2^{-bp_a})$ & Same storage, no re-encoding required\\
+Redundancy, arbitrary preprocessing, random fine queries & Truncation law with $2^r\sum_{j\le t}\binom{s}{j}(2^b-1)^j$ & Block-table family: within factor four of worst-case bound\\
+Coarse independent random accuracy & Fine-precision parity proof no longer applies & One global sum, error variance $O(1/n)$\\
+Uniform coarse accuracy & Linear information packing for $\epsilon<3/40$ & Not an IO theorem\\
+Fixed-dimensional bounded logit & No implication from growing dimension carrier & Exact moments, $O(\log N)$ bits at fixed quantization and tolerance\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A common cache can remove a storage multiplier without eliminating repeated late-query reads. Conversely, known query lookahead can remove a read multiplier without increasing persistent storage. Superlinear redundant tables can trade storage for traffic, and coarse precision or restricted geometry can destroy the hard task. Theorems~\ref{thm:fusion} and \ref{thm:dimension} are exact and finite even when preprocessing and memory-access policies are nonlinear. They refine Study IV's scan law on a specific oracle-free, explicitly described attention read interface; they do not prove an optimal general GPU schedule or a universal lower bound for low-width Transformers. Our $p$ masks are externally presented; no equivalence between an actual model's endogenous queries and uniform independent masks is assumed. The proof does not settle the remaining circuit-complexity distinction between pre-final and post-final commit, the full Euclidean-feedback capacity curve, or unrestricted joint key/value approximation. These are separate research targets.
+
+\paragraph{Academic assessment.} On the author's project rubric, \emph{Perceptrons} is the SSS historical reference. This volume is provisionally assessed A: exact results with independently checkable hypotheses and sharp positive constructions, but an interface-specific contribution based on classical finite-dimensional orthogonality and cell-probe reasoning. Neither priority over all prior data structure theory nor broad adoption has been shown. Independent scholarly review is necessary.

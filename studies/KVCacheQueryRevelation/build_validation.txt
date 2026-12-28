@@ -1,0 +1,4 @@
+Build: pdfLaTeX 1.40.26, three successful passes.
+Final log: zero LaTeX errors, zero warnings, zero overfull boxes, zero unresolved citations or references.
+PDF: 14 pages; author and subject metadata verified using pdfinfo.
+Figures: revelation, redundancy, precision, each provided as vector PDF and PNG.

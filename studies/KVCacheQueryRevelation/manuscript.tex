@@ -1,0 +1,49 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.92in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools,booktabs,graphicx,xcolor,hyperref}
+\hypersetup{pdftitle={Query Revelation and Adaptive IO Limits of KV-Cached Attention},pdfauthor={Zijian Zeng},pdfsubject={PhD in Computer Science, Institute of Computer Science and Digital Innovation, UCSI University, Kuala Lumpur, 56000, MALAYSIA; ORCID 0000-0002-6038-5155; ShawnZengAI@outlook.com},colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black}
+\renewcommand{\labelitemi}{$\bullet$}
+\renewcommand{\textbullet}{\ensuremath{\bullet}}
+\setlength{\emergencystretch}{3em}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\E}{\mathbb E}
+\newcommand{\F}{\mathbb F}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Pp}{\mathbb P}
+\title{\textbf{Query Revelation and Adaptive IO Limits of KV-Cached Attention}\\[6pt]
+\large Study V: a sharp separation of storage, access, precision and vertical fusion}
+\author{Zijian Zeng\\[4pt]
+\parbox{0.91\linewidth}{\centering\small PhD in Computer Science, Institute of Computer Science and Digital Innovation, UCSI University, Kuala Lumpur, 56000, MALAYSIA}\\[3pt]
+\small ORCID: \href{https://orcid.org/0000-0002-6038-5155}{0000-0002-6038-5155}\\
+\small Email: \href{mailto:ShawnZengAI@outlook.com}{ShawnZengAI@outlook.com}}
+\date{29 December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+Study IV's raw-scan traffic equality does not imply a lower bound against arbitrary nonlinear preprocessing or adaptive memory access. We close this gap for an explicit bounded-logit attention family. Its scalar output is an exactly rescaled subset sum of an arbitrary binary archive; logits lie between $-\log 2$ and $\log 2$, and the maximum key--query cosine can be made $O(n^{-1/2})$. At absolute output tolerance below $3/(10n)$, a decoder of these outputs determines all binary parity characters. We prove an adaptive-access dimension law, including a randomized tail bound on the number of reads when an arbitrary $r$-bit fast state and $s$ arbitrary $b$-bit slow cells are permitted. At exact information capacity $r+bs=n$, a strictly stronger fiber theorem gives the exact optimal mean traffic $s(1-2^{-bp})$ for $p$ simultaneous independent uniform queries, even allowing nonlinear encodings, adaptive probes and re-encoding between query blocks. Sequential revelation and full lookahead therefore have quantitatively different costs on the same archive. Block lookup tables demonstrate how redundancy can substantially reduce traffic; a Fourier dimension bound matches their order on a concrete parameter family. We also prove positive compression and precision boundaries: a simple global-mean sketch makes the fine-precision random-query obstruction disappear at coarse accuracy, while deterministic uniform approximation still has a constant-distortion packing obstruction; bounded-dimensional polynomial moments give a finite-bit, query-independent positive compression regime. The results are worst-case or distributional theorems under declared interfaces, not empirical assertions about trained Transformers or a general GPU traffic lower bound.
+\end{abstract}
+\noindent\textit{Status.} AI-assisted mathematical research manuscript for independent review. Exact finite certificates support, but cannot replace, the mathematical proofs. No historical priority or Perceptrons-level impact is asserted.
+\tableofcontents
+\clearpage
+\input{ch1.tex}
+\input{ch2.tex}
+\begin{figure}[htbp]\centering\includegraphics[width=0.96\linewidth]{revelation.pdf}
+\caption{Exact optimal traffic in the information-saturated interface. Simultaneous query blocks and sequential revelation are different even when storage is identical.}\label{fig:rev}
+\end{figure}
+\input{ch3.tex}
+\begin{figure}[htbp]\centering\includegraphics[width=0.96\linewidth]{redundancy.pdf}
+\caption{Dimension-bound and block-table calibration on an explicit integer family; not hardware benchmark data.}\label{fig:red}
+\end{figure}
+\input{ch4.tex}
+\begin{figure}[htbp]\centering\includegraphics[width=0.96\linewidth]{precision.pdf}
+\caption{Fine accuracy enables parity extraction; coarse accuracy admits a mean-only sketch for independent random queries. The upper bound is Chebyshev's bound, not an observed error rate.}\label{fig:prec}
+\end{figure}
+\input{conclusion.tex}
+\input{references.tex}
+\end{document}
