@@ -36,33 +36,38 @@ class Access:
 def digit(x,r,width):
     return (x>>(r*width))&((1<<width)-1)
 
-def code_to_query(bus,value,b,B):
-    # The controller chooses a public address whose code is the digit.
-    # This layer's values read only public row addresses, not raw pi contents.
+def on_chain_to_query(bus,pred,b,B):
+    # Fixed public readout layers, singleton is already touched.
+    assert pred in bus.trace
     output=0
     for r in range(B):
-        i=digit(value,r,b)
-        assert i<len(bus._pi)  # all possible actual digits fit in [0,n)
-        bus.access([i])
-        query_message=i     # singleton attention on static address-code V
+        payload=bus.access([pred])[pred]  # local value projector only
+        query_message=digit(payload,r,b)
         assert query_message.bit_length()<=b
         output|=query_message<<(r*b)
     return output
 
-def full_controller(pi,k,s,b,scan=False):
+def full_controller(pi,k,s,b):
     n=len(pi); bus=Access(pi,s); B=divceil(a_bits(n),b)
-    if scan:
+    discovery=min(k,divceil(n,s))
+    if divceil(n,s)<=k:
         for i in range(0,n,s):
             bus.access(list(range(i,min(n,i+s))))
-    z=0
+    z=0; pred=None
     for _ in range(k):
         # Trace-local controller reads previously exposed raw records.
+        pred=z
         if z not in bus.trace:
             bus.access([z])
         z=bus.trace[z]
-    result=code_to_query(bus,z,b,B)
+    # Pad discovery even on short cycles. Query ignores all discovery messages.
+    assert pred is not None and bus.rounds<=discovery
+    while bus.rounds<discovery:
+        bus.access([pred])
+    assert bus.rounds==discovery
+    result=on_chain_to_query(bus,pred,b,B)
     assert result==end(pi,k)
-    assert bus.rounds <= (divceil(n,s) if scan else k)+B
+    assert bus.rounds==discovery+B
     return result,bus.rounds
 
 def query_only_serial(pi,k,b):
@@ -89,8 +94,9 @@ def side_controller(pi,k,b,c):
     # The controller knows the query digits and the side transcript.
     n=len(pi); bus=Access(pi,1)
     B=divceil(a_bits(n),b); R=divceil(a_bits(n),b+c)
-    z=0
+    z=0; pred=None
     for _ in range(k):
+        pred=z
         x=0
         for r in range(R):
             record=bus.access([z])[z]
@@ -100,7 +106,8 @@ def side_controller(pi,k,b,c):
             x|=a<<shift
             x|=side<<(shift+b)
         z=x
-    result=code_to_query(bus,z,b,B)
+    assert pred is not None
+    result=on_chain_to_query(bus,pred,b,B)
     assert result==end(pi,k) and bus.rounds==k*R+B
     return result,bus.rounds
 
@@ -168,11 +175,11 @@ def main():
                 pi=[0]*n
                 for i,x in enumerate(path): pi[x]=path[(i+1)%n]
             x1,l1=full_controller(pi,k,1,4)
-            x2,l2=full_controller(pi,k,4,4,scan=True)
+            x2,l2=full_controller(pi,k,4,4)
             x3,l3=query_only_serial(pi,k,4)
             x4,l4=side_controller(pi,k,4,2)
             assert x1==x2==x3==x4
-            print(f"{mode} n={n}, k={k}: full={l1}, scan={l2}, query-only={l3}, side(c=2)={l4}")
+            print(f"{mode} n={n}, k={k}: full={l1}, full(s=4)={l2}, query-only={l3}, side(c=2)={l4}")
     for r in (2,3,4,6,8):
         n=1<<(4*r); k=1<<r; B=r
         assert n>=4*k and n>=16
