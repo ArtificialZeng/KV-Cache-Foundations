@@ -1,0 +1,138 @@
+% Author: Zijian Zeng
+% Affiliation: PhD in Computer Science, Institute of Computer Science and Digital Innovation, UCSI University, Kuala Lumpur, 56000, MALAYSIA
+% ORCID: 0000-0002-6038-5155
+% Email: ShawnZengAI@outlook.com
+\section{Retention, traffic, and algebraic absorption}\label{sec:io}
+Hong and Kung's red--blue pebble game (1981, \url{https://perso.ens-lyon.fr/loris.marchal/docs-data-aware/hong_kung_red_blue_pebble_game_STOC81.pdf}) formalizes transfers across a two-level memory hierarchy for a specified computation DAG. FlashAttention (\url{https://arxiv.org/abs/2205.14135}) uses tiled exact attention; Saha and Ye (ICML 2024, \url{https://proceedings.mlr.press/v235/saha24a.html}) give sharp I/O bounds in specified matrix-attention regimes, with different assumptions for small and large fast caches. Approximate attention has further regimes (\url{https://arxiv.org/abs/2605.23751}). Below are exact bounds for a typed sequential decode interface, not a general lower bound on all attention algorithms. LastKV's documentation (\url{https://zefancai.com/en/blog/lastkv/}) distinguishes persistent KV allocation from total GPU memory and dense attention work.
+
+\subsection{Counterexample first: partial residence without fusion}
+Use an ideal two-level model with slow HBM and fast resident store. A word occupies $b$ bytes. Reserve separate scratch for streaming a word/tile, query and online-softmax accumulators; let $S$ be the remaining words available for immutable history residence across layer calls. Words transfer individually, without cache-line or associativity constraints. Layer queries may be sequentially dependent. In the \emph{mandatory raw scan interface}, each layer must consume every word of its designated history block in that call, with no substitute precomputed summary. Layer calls do not interleave unless explicitly allowed. These restrictions define the read count.
+
+\paragraph{Residency theorem.}
+Let $H$ words be shared by $L$ consecutive scans. With $a$ useful words ($0\le a\le\min(S,H)$) initially resident, the exact minimum shared-block HBM reads in words are
+\[
+ R(H,L,S,a)=H-a+(L-1)(H-S)_+.
+\]
+First load the missing $H-a$ words. Every later scan starts with at most $S$ indispensable words present, requiring at least $(H-S)_+$ loads. Attain the bound by retaining $\min(S,H)$ fixed words after the first scan (include initially resident ones) and streaming the others once through reserved scratch at each call. Distinct cold private blocks scanned once add their sizes if scratch need not evict pinned history. Cold start is $a=0$; fully warm is $a=\min(S,H)$. If cross-kernel residence resets, effective $S=0$.
+
+This refutes the claim that a shared cache larger than fast memory cannot save bandwidth without fusion: even $H>S>0$ gives cold $LH-(L-1)S<LH$ for $L>1$. For $H=10,S=3,L=4$ this is 31 rather than 40 reads. If residence resets, the same sharing provides no read reduction. Physical SRAM persistence across kernels is not assumed; an effective persistent level might instead be a hardware cache, and actual line sizes, conflicts and weight traffic require their own model.
+
+For consecutive groups of sizes $s_1,\ldots,s_k$ with distinct shared blocks $H_g$, cold in each group, exact total reads are
+\[
+ \sum_{g=1}^k[H_g+(s_g-1)(H_g-S)_+].
+\]
+The separate group proofs concatenate. Noncontiguous reuse requires its own schedule analysis.
+
+\paragraph{A cold necessity check and its limit.}
+With raw independent key/value entries initially in HBM, no other history-dependent side information, $n\ge2$ positions and fixed query with all query coordinates nonzero, every input word can be indispensable on one exact-attention instance. Take zero keys and scalar values one at one position and zero elsewhere. Changing any value coordinate changes the exact output because weights are positive; changing any key coordinate changes its score and scalar output since each indicated value differs from the mean $1/n$. An exact deterministic algorithm leaving any coordinate unread on this instance would have identical transcript after its isolated perturbation and be wrong on one input. This forces all raw input words for a cold single query, attained with a scan. It does not force later queries to reread every word after earlier computations retain information: e.g. known identical keys give the same value mean for all queries, so one summary suffices.
+
+\paragraph{Independent-query fusion.}
+If $L$ queries are known simultaneously, a token-major scan can update all online-softmax states: accumulate $N_j=\sum_i e^{q_j^\top k_i/\sqrt d}v_i$ and $Z_j=\sum_i e^{q_j^\top k_i/\sqrt d}$ separately, with optional stable running-max rescaling. Their ratios are exact in real arithmetic. If all query vectors and accumulators fit reserved scratch, this costs only $H$ cold reads, but still performs each query--key interaction. Restricted batches of at most $J$ such queries require $\lceil L/J\rceil$ scans with the residence formula. A depth-sequential next-layer query generally depends on the earlier output and cannot simply be supplied to this independent-query schedule. That rules out this schedule, not every conceivable joint computation.
+
+\subsection{Typed read/write ledger}
+Consider one next-token call per layer, batch $B$, and $n$ old positions per sequence. Let $H_q,H_{kv}$ be query and KV head counts, $d$ the common ordinary key/value head dimension, $w=2H_{kv}d$, $x=Bnw$. Fuse query heads sharing a KV head within each layer, so its block is fetched once per layer. Cold persistent old payload and old-history reads (words, excluding model weights, query/output traffic, current tokens, allocator and scratch) are
+\[
+\begin{array}{l|c|c}
+\text{interface}&\text{old payload}&\text{cold reads}\\ \hline
+\text{MHA }(H_{kv}=H_q)&Lx&Lx\\
+\text{GQA/MQA }(H_{kv}\le H_q)&Lx&Lx\\
+\text{reuse/shared raw, one block}&x&R(x,L,S,0)\\
+\text{one latent of width }r&Bnr&R(Bnr,L,S,0)\\
+\text{MLA, separate layer latents}&LBn(r+r_P)&LBn(r+r_P)
+\end{array}
+\]
+The third row represents raw reuse or one shared projected raw block; the fourth models a common retained hidden/projected latent available to all receivers (including per-layer adapters), not a claim $r=w$. In MLA $r_P$ is the separately stored positional key width, and all query heads share the layer's latent and positional key. For cross-layer-shared MLA-like latents use the fourth row with width $r+r_P$. These are storage/read interfaces, not automatic equivalence transformations for arbitrary trained models.
+In the authors' terminology, \texttt{reusekv} keeps raw final-layer K/V, so the third row applies at its actual width $w$. \texttt{sharekv} projects the final hidden output once to a common K/V pair: if this pair is what is retained, substitute its actual raw width $w_s$ for $w$ in the third row; no hidden-output retention is required merely by this abstraction. \texttt{perlayerkv} uses receiver-specific projections: the lazy version retains the common hidden/latent $r$ and uses the fourth row, paying expansion or using absorption when permitted. Eagerly retaining every receiver's expanded old K/V across tokens instead has the corresponding full per-layer persistent allocation and read count. Intermediate materialization is charged separately below. These choices distinguish actual representation layout from the variant name.
+
+For LastKV's previous-chunk blend, let $R_b$ be buffered positions per sequence, $n$ older positions excluding that buffer. For raw reuse needing both operands, the common block contains $B(n+R_b)w$ words; every nonfinal layer has $BR_bw$ distinct local words. Reads are
+\[
+ R(B(n+R_b)w,L,S,0)+(L-1)BR_bw,
+\]
+provided the final local entry aliases the common entry. If a projected or hidden common state is distinct from all local raw entries, use actual common width $w_s$ in the shared term and add $LBR_bw$ local reads if needed. Exact zero gates may eliminate operands. In-progress current-chunk reads are additional. A resident-position count alone therefore cannot fix traffic for all construction variants.
+
+Write traffic is separate. If each newly persistent word is committed to HBM, ordinary full/GQA append $BLw$ words per generated batch step and independent MLA appends $BL(r+r_P)$. If only completed common history is committed and chunk-local work stays elsewhere, shared old-state writes amortize to $Bw_s$ words per token. But an HBM-backed recent full buffer can initially commit $Lw$ local words per token: raw-reuse promotion simply retains the aliased final entry and discards the rest. It does not undo earlier writes. A distinct projected/latent common entry may additionally cost $w_s$ per token unless another commit is removed. The exact write count depends on lifetime and aliasing; byte counts multiply by $b$, or use separate operand precisions.
+
+\subsection{Exactly when latent computation can be absorbed}
+DeepSeek-V2 (\url{https://arxiv.org/pdf/2405.04434}, Sections 2.1.2--2.1.3 and equations 9--19) introduces per-token compressed content latent with linear key/value up-projections and separately stored decoupled rotary positional key. It explicitly absorbs the linear up-projections into query/output computations and explains the position-sensitive RoPE complication. We separate exact algebra from the general nonlinear question.
+
+With column vectors $c_i\in\mathbb R^r$, $k_i=A c_i$, $v_i=D c_i$, query $q\in\mathbb R^d$, and original score scale $1/\sqrt d$,
+\[
+ q^\top k_i=(A^\top q)^\top c_i,\qquad
+ y=\sum_i p_i v_i=D\left(\sum_i p_i c_i\right).
+\]
+The key-side map $A^\top$ is applied once per query and value-side $D$ once to the pooled latent; surrounding linear maps can be precomposed. This preserves scores and softmax weights without materializing full old keys/values. Common affine key offsets cancel in softmax; common value offsets add once. A positional side feature $p_i^R$ gives the exact score $q_C^\top A c_i+q_R^\top p_i^R$, charging its actual width and using the intended score scale. Reassociation and quantization may alter floating-point results; exact real algebra is not a bitwise-deployment claim.
+
+\paragraph{Feature-factorization theorem.}
+Fix a common stored feature $\phi(c)\in\mathbb R^r$, not necessarily linear. Exact query-side absorption into $a(q)^\top\phi(c)$ preserving softmax weights for all finite histories is equivalent to
+\[
+ q^\top k(c)=a(q)^\top\phi(c)+b(q)
+\quad\text{for every admissible }q,c.
+\]
+Necessity follows from arbitrary two-token histories: equal probabilities give equal score differences by the log-odds identity. Fix a reference token to obtain $b(q)$. Sufficiency is immediate. If queries span the key space, invert the linear coordinate map defined by a basis of queries to conclude $k(c)=A\phi(c)+k_0$. Otherwise only projection onto the query span is constrained. This concerns weights (or arbitrary value probes), not accidental cancellations in one fixed value output.
+
+For values, there exists even an arbitrary post-mean decoder $G$ satisfying
+\[
+ G\left(\sum_i p_i\phi(c_i)\right)=\sum_i p_i v(c_i)
+\quad\text{for all finite histories and probability vectors }p
+\]
+if and only if $v(c)=D\phi(c)+v_0$ on the token domain. Sufficiency is direct. For necessity, separate the positive and negative coefficients of any finite affine relation among feature points, normalize by their common mass, and obtain two mixtures with equal feature mean. The required identity forces the same affine relation among values. Therefore the map extends consistently to an affine map on the affine span of the feature points, and thence to the ambient feature space. This requires no decoder regularity, but does require arbitrary mixtures; if only a restricted set of weights is possible, necessity may weaken.
+
+Let $F(c)$ stack every receiver's visible key and value coordinates. The minimal dimension of an unrestricted common feature admitting affine absorption of all those maps is the affine dimension of $F(\mathcal C)$. Necessity follows from the dimension of an affine image; sufficiency by affine coordinates on the span of the image. This feature can be expensive. For example $F(z)=(z,z^2,\ldots,z^m)$ on an interval has affine dimension $m$ by polynomial independence, despite the one-dimensional token parameter. A scalar latent can regenerate each nonlinear value per token but not compute all its exact weighted means from one scalar mean feature. In particular $\phi(z)=z,v(z)=z^2$ gives identical uniform feature means for histories $(-1,1)$ and $(0,0)$, but different value means. Arbitrary post-mean decoding cannot solve this. Keys $k(z)=z^2$ likewise cannot factor affinely through $z$ on $-1,0,1$ for scalar query $1$. Including $z^2$ in the feature restores absorption; nonlinear does not mean unabsorbable in every feature space.
+
+With ordinary RoPE a score can be $q_t^\top R_j A c_j$, where $R_j$ depends on key position. A single query map acting on the unrotated latent would require $A^\top R_j^\top q_t$ to agree across positions on relevant feature directions, not generally true. For $A=(1,0)^\top$, query $(1,0)^\top$, identity and quarter-turn rotations give coefficients one and zero. If instead $R_jA=A R_j'$ for latent rotations $R_j'$, storing $R_j'c_j$ restores absorption. Decoupled positional features are another exact remedy. Similarly token-only common RMSNorm may itself define the stored feature, preserving linear receiver absorption; common denominators with layer-specific diagonal gains also factor. Different receiver-dependent normalizers or query-dependent token transforms require separate feature factorization or per-token evaluation. Failure of the fixed-feature criterion is not a general FLOP lower bound: other summaries, feature expansions and fused reconstruction may work.
+\paragraph{RMSNorm ray obstruction.}
+Consider an unnormalized latent $z$ and gain matrix $\operatorname{diag}(\gamma)$. Along a ray $z=t u$ with $u\ne0$, standard RMS normalization with stabilizer $\epsilon>0$ gives
+\[
+ N(tu)=\operatorname{diag}(\gamma)u\,
+ \frac{t}{\sqrt{\epsilon+t^2\|u\|^2/r}}.
+\]
+If the visible projected direction is nonzero, the scalar factor has second derivative
+$-3\epsilon(\|u\|^2/r)t/(\epsilon+t^2\|u\|^2/r)^{5/2}$, nonzero on every positive ray interval. Hence it cannot equal an affine function of the unnormalized $z$ on that interval; the preceding factorization theorem forbids exact one-mean absorption in that fixed latent. For $\epsilon=0$ a positive ray alone is constant after normalization and is not an obstruction. But if the domain contains intervals along both signs of a ray with nonzero projected direction, a linear-affine factor agreeing at two distinct positive $t$ must have zero slope on the ray, and cannot also agree with the opposite normalized vector on the negative ray. Restricted domains or invisible projected directions may evade the obstruction. Storing the common normalized feature itself removes this no-go without increasing its dimension; different receiver-specific normalizers may not admit the same feature. This is a failure of a specified unnormalized-feature absorption, not a prohibition of RMSNorm in an efficient cache.
+
+
+\subsection{Arithmetic, roofline ridge and fixed-budget tradeoffs}
+Count a multiply-add as two FLOPs, isolating score dot products and value sums from exp/division, projection, model-weight, current-chunk and other costs. Under the fused-head reading assumption for full/GQA,
+\[
+ F_0=4BLnH_qd,\qquad R_0=bBLn(2H_{kv}d),\qquad I_0=F_0/R_0=2H_q/(bH_{kv}).
+\]
+Shared raw history leaves $F_0$ unchanged. Cold persistent residence with $x=Bnw$ gives
+\[
+ R_s=b[x+(L-1)(x-S)_+],\qquad
+ \frac{F_0/R_s}{I_0}=\frac{Lx}{x+(L-1)(x-S)_+}\in[1,L].
+\]
+For independent-layer absorbed MLA with latent width $r$ and positional width $r_P$, each query head computes content and positional scores and accumulates latent values of width $r$. Its isolated scan uses $2BLnH_q(2r+r_P)$ FLOPs and $bBLn(r+r_P)$ bytes if all heads share their fetched latent. Query/output projections must be included separately, with precomposition explicitly accounted for. Absorbed per-head arithmetic may grow if $r>d$ despite physical head-sharing memory savings.
+
+A single-head example with raw key/value widths $d$, latent width $r$, and no positional branch makes the rebuild tradeoff exact for specified dense loops. Eager per-token expansion of both maps costs $4rd$ FLOPs per old token, plus ordinary score/value operations $4d$, giving $4BLnd(r+1)$. Absorption costs $4BLnr$ for the scan plus $4BLdr$ for query and pooled-output maps if not precomposed, total $4BLr(n+d)$. Compared to ordinary pre-materialized $4BLnd$ scan work, this isolated arithmetic is smaller iff $r<d$ and $n>dr/(d-r)$. Separate materialization of reconstructed histories adds writes and reads of expanded arrays; fused reconstruction avoids those intermediate HBM transfers but still pays its explicit computation. Other kernels may exploit structure; these are not universal algorithmic lower bounds.
+\paragraph{Eager reconstruction ridge with residence.}
+Let $P$ denote peak FLOPs/second and $\beta$ peak bytes/second. For the single-head common-latent example put $x_r=Bnr$ and $x_e=2Bnd$. The on-chip-fused exhaustive rebuild schedule has
+\[
+ F_e=4BLnd(r+1),\quad
+ R_e=b[x_r+(L-1)(x_r-S)_+],\quad
+ I_e=F_e/R_e.
+\]
+In particular its zero-residence intensity is $I_{e,0}=4d(r+1)/(br)$, and $I_e/I_{e,0}=Lx_r/[x_r+(L-1)(x_r-S)_+]$. For $L>1$ its ridge threshold is the same residence curve as the raw case with $x_r$ and $\rho_e=(P/\beta)/I_{e,0}$: if $1<\rho_e\le L$, require $S\ge Lx_r(1-1/\rho_e)/(L-1)$; below this it remains on the bandwidth side of the isolated roofline, and $\rho_e>L$ is unattainable by cold residence alone.
+For a separate eager materialization stage that commits each expanded block to HBM and then scans it, charge $x_e$ writes and $x_e-a_e$ reads per layer, where $a_e$ words of expanded block remain resident in a separately reserved fast region ($0\le a_e\le x_e$). The latent residence $S$ excludes that region. This specified schedule attains the combined traffic
+\[
+ b\{R(x_r,L,S,0)+L(2x_e-a_e)\}
+\]
+and has the same rebuild arithmetic $F_e$. To lie on the compute side set $Y=F_e\beta/(bP)-L(2x_e-a_e)$. For $L>1$, if $Y<x_r$ it is impossible by varying latent residence; if $Y\ge Lx_r$ it already holds; otherwise the exact threshold is $S\ge(Lx_r-Y)/(L-1)$. Cold materialization has $a_e=0$; a fused rebuild has no materialization term. These curves explicitly separate representation residency, projection work and temporary traffic, with no claim of optimality among all algorithms.
+
+
+With peak $P$ FLOPs/second and bandwidth $\beta$ bytes/second, roofline gives time lower bound $\max(F/P,R/\beta)$, not a prediction of measured latency. Let $\rho=(P/\beta)/I_0$. If $1<\rho\le L$ for $L>1$, the cold shared scan reaches the compute side precisely when
+\[
+ S\ge\frac{Lx}{L-1}(1-1/\rho).
+\]
+If $\rho\le1$ the isolated ordinary case is already on the compute side; if $\rho>L$, cold residence alone cannot reach the ridge. Warm residence may further reduce old reads, leaving other costs dominant. In a distinct additive no-overlap comparison, extra reconstruction FLOPs $F_+$ are outweighed by saved transfer bytes $R_->0$ iff $F_+/R_-<P/\beta$. This is not interchangeable with comparing two roofline maxima.
+
+\paragraph{Fixed-budget or Jevons effect.}
+At old-cache budget $M$ words, full raw storage gives $n_0=M/(BLw)$; $k$ equal-width shared channels give $n_1=M/(Bkw)=(L/k)n_0$ (integer rounding understood). Filling the allocation increases the dense query--key interaction count by $L/k$ at fixed batch and head geometry. Under cold contiguous-layer grouping each shared group block has size $M/k$, so reads in words are
+\[
+ M+(L-k)(M/k-S)_+.
+\]
+At $S=0$ this is $(L/k)M$, not a saving over the original $M$-word full scan. Even when $S\ge M/k$ it equals $M$, while compute has grown by $L/k$. With a recent full buffer of $R_b$ tokens per sequence and common raw width, capacity is $Bw[k(n-R_b)+LR_b]\le M$ for $n\ge R_b$, giving $n\le M/(Bkw)-(L-k)R_b/k$. Different latent widths, side features, weights and temporary allocations change this product constraint. Extra memory can be spent on batch or context rather than lower latency; this is an opportunity-cost example, not a claim about actual economic demand.
+
+Longer access is also not automatically useful. With $m$ relevant tokens of scores at most $A$ and $N$ distractors of scores at least $A-\Delta$, maximal relevant mass is
+\[
+ \frac{me^\Delta}{me^\Delta+N},
+\]
+attained at endpoint scores. Mass at least $1-\epsilon$ requires $\Delta\ge\log[N(1-\epsilon)/(m\epsilon)]$. Expanding distractors by factor $c$ with fixed relevant count requires $\log c$ extra score gap, which a fixed bounded-logit range may preclude. At trajectory level, a uniform conditional next-token TV bound $\epsilon$ on every matched history implies joint length-$T$ TV at most $1-(1-\epsilon)^T$ by successive maximal coupling; agreement probability is at least $1-\epsilon$ conditional on agreement so far. The bound is sharp for deterministic all-zero output versus independent rare bad tokens. A cache ratio alone implies neither the required gap nor the uniform conditional error bound. Payload retention, transfer scheduling, arithmetic and rollout are consequently distinct quantities.

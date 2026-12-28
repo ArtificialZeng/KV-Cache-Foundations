@@ -1,0 +1,55 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.92in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools,booktabs,graphicx,xcolor,hyperref}
+\hypersetup{pdftitle={Dynamics, Commit Timing, and IO Limits of KV-Cached Causal Attention},pdfauthor={Zijian Zeng},pdfsubject={PhD in Computer Science, Institute of Computer Science and Digital Innovation, UCSI University, Kuala Lumpur, 56000, MALAYSIA; ORCID 0000-0002-6038-5155; ShawnZengAI@outlook.com},colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black}
+\renewcommand{\labelitemi}{$\bullet$}
+\renewcommand{\textbullet}{\ensuremath{\bullet}}
+\setlength{\emergencystretch}{3em}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\norm}[1]{\left\lVert#1\right\rVert}
+\title{\textbf{Dynamics, Commit Timing, and IO Limits of KV-Cached Causal Attention}\\[6pt]
+\large Study IV: closed-loop generation, robust feedback, and resource--fidelity trade-offs}
+\author{Zijian Zeng\\[4pt]
+\parbox{0.91\linewidth}{\centering\small PhD in Computer Science, Institute of Computer Science and Digital Innovation, UCSI University, Kuala Lumpur, 56000, MALAYSIA}\\[3pt]
+\small ORCID: \href{https://orcid.org/0000-0002-6038-5155}{0000-0002-6038-5155}\\
+\small Email: \href{mailto:ShawnZengAI@outlook.com}{ShawnZengAI@outlook.com}}
+\date{28 December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We study four architecture interfaces left open by the first three volumes. Exact scalar and metric recurrences separate conditional cache accuracy from closed-loop accuracy, with sharp commit gains and a one-head causal example in which one arbitrarily small initial cache defect changes every subsequent greedy token despite restoring the exact cache of the generated prefix. On Chen--Peng--Wu's precise explicit-table two-map task, both pre-final and post-final cache export permit two-layer oracle-free recurrent solutions, whereas the matched acyclic finite-arithmetic class is excluded by the proved communication lower bound. An independent key-and-value threshold lookup family proves the opposite cut lower bound for the same two-layer projected-history budget. This is not a universal pre-versus-post task separation: the input seed can carry out the first lookup before the late query. For joint Euclidean noise, an exact two-round interval criterion establishes four adaptive messages versus three nonadaptive messages on a nonempty closed/open interval of noise radii. The full signal-ball model has different energy thresholds. Fixed-query compression admits a precise log-probability feasibility characterization, rank and oscillation obstructions, and a strictly positive exact minimax gap for two heads with distinct fixed queries sharing keys, even with independently reoptimized values. An exact partial-residency scan law distinguishes cache allocation from traffic, while a score-gauge and weighted-mean factorization criterion distinguishes algebraic absorption from recomputation. A typed robust resource--fidelity frontier combines tail mass, horizon gains, memory and bandwidth. Each law explicitly identifies the assumptions for sharpness; none asserts universal empirical failure of trained checkpoints.
+\end{abstract}
+\noindent\textit{Status.} AI-assisted mathematical research manuscript for independent review. Exact finite certificates support but do not replace analytical proofs; no checkpoint performance or historical priority is inferred.
+\clearpage
+\tableofcontents
+\clearpage
+\section*{Introduction: four interfaces, not one compression ratio}
+Studies I--III \cite{studyone,studytwo,studythree} separate state capacity, collective-read conditioning, computational depth, and joint output geometry. The fourth study examines the interfaces that remain when generated outputs return to the cache, commits occur on different sides of the last layer, noise shares a joint energy constraint, and persistent storage and repeated reads occupy distinct levels of memory. The public LastKV source and technical note \cite{lastkv} motivate the distinction between exporting a final hidden vector and exporting the input-derived final KV tensors; the mathematical models below type the specific operations they require. The methodological ideal remains \emph{Perceptrons} \cite{mp}: state the architectural class before asserting its limits, supply converse examples, and distinguish information access from computational order.
+\input{ch1.tex}
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{rollout_and_commit.pdf}
+\caption{Analytic rollout and teacher-forced dependency calibrations, not measurements of trained networks.}
+\end{figure}
+\input{ch2.tex}
+\input{ch3a.tex}
+\input{ch3b.tex}
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{feedback_geometry.pdf}
+\caption{Two-use feedback geometry and the distinct-fixed-query shared-key minimax envelope.}
+\end{figure}
+\input{ch4.tex}
+\input{synthesis.tex}
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{resource_fidelity.pdf}
+\caption{Cold repeated scans with controlled residency, and the exact scalar robust expansion envelope from Theorem~\ref{thm:rmap}.}
+\end{figure}
+\section*{Conclusions and boundaries}
+The four interfaces do not reduce to a single scalar memory ratio. In the declared models the gain of a common committed error is a sum of layer products; preserving a cache for an already divergent prefix does not repair that prefix. The two-map CPW lower bound separates chunk-recurrent and acyclic two-layer execution, but the actual timing of the first lookup is sufficient for pre-export. We do not obtain a general strict two-layer post-export versus pre-export class separation; graph depth and an unsuccessful particular schedule are not such a proof. Four-versus-three Euclidean feedback closes a strict finite-dimensional gap left by the box-noise result, not the entire exact capacity function in every dimension. The fixed-query head-sharing minimax example rules out a rank-only principle even with value replacement, but does not characterize all low-width nonlinear output approximation. Read-traffic equalities are exact for the specified scan schedules, not the optimal I/O complexity of arbitrary Transformer kernels. Actual weight absorption depends on the retained feature and permitted readout, and context expansion is feasible only relative to its declared fidelity and resource constraints. These mathematical delimitations, together with the three earlier volumes, give a two-sided foundation for comparing cache interfaces. Independent external review remains necessary. No claim is made that this series has attained the historical influence of Minsky and Papert.
+\input{references.tex}
+\end{document}

@@ -1,0 +1,9 @@
+I: closed-loop, commit and path coupling: 21,730 exact supporting assertions PASS
+I: one-head contamination: 19,800 exact supporting assertions PASS
+I: shared commit gains: 432 exact supporting assertions PASS
+II: two-layer composition and commit graph: 71,414 exact supporting assertions PASS
+III-A: Euclidean feedback: 180,513 exact supporting assertions PASS
+III-B: joint fixed-query compression: 7,094 exact supporting assertions PASS
+IV: cache IO and absorption: 506,473 exact supporting assertions PASS
+Synthesis: typed resource-fidelity frontier: 56,340 exact supporting assertions PASS
+TOTAL: 863,796 exact supporting assertions PASS

@@ -1,0 +1,288 @@
+% Author: Zijian Zeng
+% Affiliation: PhD in Computer Science, Institute of Computer Science and Digital Innovation, UCSI University, Kuala Lumpur, 56000, MALAYSIA
+% ORCID: 0000-0002-6038-5155
+% Email: ShawnZengAI@outlook.com
+\section{Closed-loop consequences of memory error}
+\label{sec:rollout}
+A cache approximation is not itself a sequence approximation. We distinguish a
+conditional read error, the dynamics after an append, the state after a chunk
+commit, and the history of already emitted symbols. All bounds below are
+architecture independent in the specified state model; none assumes that a
+trained network is contractive.
+
+\subsection{A metric model and an exact amplification law}
+Let the exact predecision state be $s_t$, with cache, local buffer and any
+other recurrent information included. At a deterministic step an action
+$a_t=D_t(s_t)$ is chosen, and an append/transition
+$s_{t+1}=T_t(s_t,a_t)$ follows. The approximate machine uses
+$\widetilde D_t,\widetilde T_t$. The symbols already emitted can be separately
+recorded: regenerating the cache on an approximate prefix is not a reset to
+the reference prefix. Assume on the reachable paired domain that
+\[
+d(T_t(s,a),T_t(s',a'))\le A_t d(s,s')+B_t d_A(a,a'),\qquad
+d_A(D_t(s),D_t(s'))\le L_t d(s,s'),
+\]
+and $d_A(\widetilde D_t(v),D_t(v))\le\epsilon_t$ and
+$d(\widetilde T_t(v,a),T_t(v,a))\le\xi_t$ at the points actually queried.
+Define $e_t=d(\tilde s_t,s_t)$, $G_t=A_t+B_tL_t$ and
+$b_t=B_t\epsilon_t+\xi_t$.
+
+\begin{theorem}[Sharp finite-horizon envelope]
+For each $t$, 
+\[
+e_t\le e_0\prod_{i<t}G_i+
+\sum_{j<t}b_j\prod_{j<i<t}G_i .
+\tag{1}\label{eq:rollout-sharp}
+\]
+Every nonnegative sequence of constants in this formula is attained on
+a one-dimensional real state and action space.
+\end{theorem}
+\begin{proof}
+Insert the exact transition on approximate inputs, then insert the exact
+decision at the approximate state. Two triangle inequalities give
+$e_{t+1}\le G_t e_t+b_t$. Iteration gives (1). For equality, take exact
+$D_t(s)=L_ts$, $T_t(s,a)=A_ts+B_ta$, approximate
+$\tilde D_t(s)=L_ts+\epsilon_t$ and
+$\tilde T_t(s,a)=T_t(s,a)+\xi_t$, with exact $s_0=0$,
+approximate $\tilde s_0=e_0\ge0$. Every quantity is nonnegative, so each
+inequality is equality.
+\end{proof}
+
+This construction makes the distinction from teacher forcing precise.
+Even on the fixed exact trajectory $s_t=0$ the one-step decision errors are
+exactly $\epsilon_t$, arbitrarily small, while free running can grow like
+$G^t$ when $G>1$. For $G=1$ the sharp growth is linear; for $G<1$ constant
+$b$ gives the uniform bound $b/(1-G)$ when $e_0=0$.
+A bounded-state version uses $s\in[0,1]$ and
+$\widetilde T_t(s,a)=\min(1,T_t(s,a)+\xi_t)$ with nonnegative data and
+appropriately clipped exact transition. It reaches saturation rather than
+unbounded error. These are exact toy state systems, not claims that arbitrary
+attention checkpoints implement the gains.
+
+If only teacher-state logit error is controlled and no transverse regularity
+is known, even the second decision need not be close: on $[0,1]$, take
+$D(0)=0$, $D(s)=1$ for $s>0$, transition $T(s,a)=a$, and perturb the first
+action to $\epsilon>0$ but subsequent decisions not at all. The reference
+remains at $0$; the approximate path reaches $1$ at step two. Even continuity
+does not supply a uniform bound over decoders: replace the step by
+$D(s)=\min(s/\epsilon,1)$. This is a Lipschitz decoder whose Lipschitz
+constant is $1/\epsilon$. Conversely, with fixed finite Lipschitz constants,
+(1) already rules out such a discontinuity at finite horizon.
+
+\subsection{Commit-time recurrence and execution of a chunk}
+There are two distinct chunk protocols. A sequentially decoded chunk is a
+composition of its token updates; a genuinely committed open-loop plan is
+chosen at the boundary and executed without reading newly updated state.
+A further map $C_k$ may replace the cache/buffer at the boundary. If $C_k$
+is $J_k$-Lipschitz on the paired states and approximation to commit adds at
+most $\zeta_k$, (1) applied inside chunk $k$ gives
+\[
+ e_{k+1}\le J_k\Bigl(P_k e_k+
+       \sum_{j=0}^{m_k-1}b_{k,j}\prod_{i=j+1}^{m_k-1}G_{k,i}\Bigr)+\zeta_k,
+ \qquad P_k=\prod_{i=0}^{m_k-1}G_{k,i}.
+\tag{2}
+\]
+For an open-loop chunk let $D_{k,j}(s)$ be its planned action at index $j$,
+with Lipschitz constant $L_{k,j}$ at the initial state and deviation
+$\epsilon_{k,j}$ there. For per-action transition constants $A_{k,j},B_{k,j}$
+and defects $\xi_{k,j}$ define $W_{k,j}=\prod_{i=j+1}^{m_k-1}A_{k,i}$.
+Then
+\[
+ e_{k+1}\le J_k\left[
+ \left(\prod_i A_{k,i}+\sum_jW_{k,j}B_{k,j}L_{k,j}\right)e_k
+ +\sum_jW_{k,j}(B_{k,j}\epsilon_{k,j}+\xi_{k,j})
+ \right]+\zeta_k .
+\tag{3}
+\]
+Both are sharp: use the preceding nonnegative scalar linear constructions,
+with each planned action linear in the initial state in (3), and linear
+commit map $C_k(s)=J_ks$. Induction and substitution prove (2)--(3).
+A one-time commit error $\zeta_k$ can therefore grow through subsequent
+chunks even if every later conditional approximation defect is zero.
+Comparing to a reference that replans after every token rather than the
+same chunk schedule requires an additional planning discrepancy; (3)
+does not erase that change of reference.
+
+For example, in $s\mapsto As+Ba$ and exact decision $a=Ls$, a sequential
+chunk has boundary gain $(A+BL)^m$, but an open-loop chunk that holds the
+first action has gain $A^m+BL\sum_{j=0}^{m-1}A^j$. A reference replan and
+a frozen plan need not agree even with exact readout. For $A=0,B=L=1$
+they agree; for $A=B=L=1$, their gains are $2^m$ and $1+m$.
+A chunk of length one erases the distinction.
+
+\subsection{Greedy discontinuity and sharp softmax conversion}
+A vector of exact logits $\ell\in\mathbb R^v$ and perturbed logits
+$\ell+\Delta$ may yield different actions. Put
+$w=\max_i\Delta_i-\min_i\Delta_i$. If the exact greedy maximum is unique
+with margin $\gamma$ over the second score, the greedy output is unchanged
+when $w<\gamma$. The bound is sharp: with logits $(\gamma,0)$ and
+$\Delta=(0,w)$ the greedy answer changes for $w>\gamma$ and ties at
+equality. Even arbitrarily small positive perturbations flip a decision
+when the reference margin shrinks faster.
+
+For softmax with positive temperature $\tau$, write $p,q$ for the two
+conditional laws. Then
+\[
+ \|p-q\|_{\rm TV}\le \tanh\!\left(\frac{w}{4\tau}\right).
+\tag{4}
+\]
+To prove this, set $R=q_i/p_i$ under the law $p$. Its expectation is one,
+and its range is contained in $[a,b]$ with $b/a\le e^{w/\tau}$.
+For $a\le1\le b$, convexity bounds $(R-1)_+$ by its chord between $a,b$,
+giving $\mathbb E_p(R-1)_+\le(1-a)(b-1)/(b-a)$.
+At fixed ratio $c=b/a$, maximizing this expression over $a$ gives
+$a=c^{-1/2}$ and $(\sqrt c-1)/(\sqrt c+1)$ (differentiate
+$(1-a)(ca-1)/[a(c-1)]$). The expression increases with $c$.
+A two-symbol law attains equality using reference odds
+$e^{-w/(2\tau)}$ and perturbed odds $e^{w/(2\tau)}$.
+Thus (4) is sharp and invariant under constant logit translations.
+It applies at the same prefix and the actual two cache states being compared,
+not merely to a reconstruction error observed elsewhere.
+
+\subsection{Discrete path laws: exact coupling and irreversible history}
+Let $P,Q$ denote the laws of two length-$T$ emitted token strings. They
+factor into conditional distributions $p_t(\cdot\mid h),q_t(\cdot\mid h)$
+on the finite alphabet. The conditional kernels include all effects of
+cache evolution on a shared prefix $h$; hidden randomness can be integrated
+into these conditional laws. If their total variation distance on all
+reference-reachable prefixes is at most $\delta_t$, then
+\[
+ \|P-Q\|_{\rm TV}\le 1-\prod_{t<T}(1-\delta_t).
+\tag{5}
+\]
+Indeed, on an equal-prefix pair use the common mass
+$\min(p_t,q_t)$ as agreement probability and independently couple the
+remaining disjoint masses. After a discrepancy use any coupling. The
+conditional survival probability is at least $1-\delta_t$, so (5)
+follows by induction and the elementary coupling inequality. A weaker
+but often useful bound is
+\[
+ \|P-Q\|_{\rm TV}\le\sum_{t<T}
+ \mathbb E_{H_t\sim P}\|p_t(\cdot\mid H_t)-q_t(\cdot\mid H_t)\|_{\rm TV}.
+\tag{6}
+\]
+To prove (6), condition on the equal-prefix event in the coupling and
+sum the probabilities of first mismatch; the mass of each surviving
+prefix is at most its reference probability.
+These results require teacher-prefix conditionals of the approximate
+machine on the actual reference prefix, including its approximate cache,
+not exact logits evaluated with a replaced reference cache.
+
+Equation (5) is sharp with a reference that emits only zero and an
+approximate machine that emits one with probability $\delta_t$ at its
+first possible discrepancy (afterward any continuation suffices).
+For positive-temperature binary softmax the same sharp prefix coupling
+bound need not be globally attained by that deterministic witness; (4)
+and (5) are separate sharp statements, not a claim of joint attainability.
+The trajectory divergence bound may saturate even when per-token
+discrepancies tend to zero as $T$ grows.
+
+A chunk law is a joint kernel on words, not a list of one-point marginals:
+the two binary length-two laws uniform on $\{00,11\}$ and on $\{01,10\}$
+have equal one-point marginals and total variation one. If two full chunk
+kernels are within $\delta_k$ on common committed prefixes, (5) holds at
+chunk scale with those joint discrepancies. If the only assumption is a
+tokenwise conditional discrepancy within a sequential chunk, its joint
+bound is $1-\prod_j(1-\delta_{k,j})$; fixed-position marginals cannot
+replace those conditional hypotheses. With greedy logits an arbitrarily
+small initial margin reversal can select the opposite branch of a
+deterministic chunk generator whose remaining outputs repeat its first bit;
+all $m$ token decisions then differ. This is a worst-case feedback
+construction, not a claim about every chunk-recurrent cache.
+
+\paragraph{Restoration versus self-correction.}
+Suppose after a mismatch one repairs the cache by exactly recomputing from
+the approximate generated prefix. This makes future conditional cache
+approximation zero but cannot remove the mismatch in the existing string.
+Take an append-only binary machine that copies its first bit on every
+subsequent step. A first wrong choice survives exact restoration of all
+later caches and causes every later output to disagree. By contrast, a
+teacher-prefix repair replaces the wrong first bit, so its state and
+full prefix can agree. The latter needs a correction operation or external
+reference and is not ordinary cache reconstruction.
+
+For a more general state-distance correction, suppose that immediately
+after each transition an admissible corrective operation satisfies
+$\mathbb E[e_{t+1}\mid s_t,\tilde s_t]\le r_t(G_te_t+b_t)+c_t$,
+where $0\le r_t\le1$ and $c_t\ge0$. Iterating yields (1) in expectation
+with gain $r_tG_t$ and defect $r_tb_t+c_t$. In particular, exact paired
+state reset with probability $1-r$ and no reset otherwise gives this
+law (and attains it in the linear example). The uniform bounded-error
+phase is $rG<1$, with constant defect bound $(rb+c)/(1-rG)$; for a
+constant gain $rG\ge1$ and positive defect the scalar expectation
+recursion can grow without bound. A probability of prefix agreement
+after a true reset is not a probability of agreement of immutable
+emitted history. Claiming that distinction is necessary, not pedantic:
+a reset of the complete reference state is stronger than an exact cache
+on the already-generated wrong history.
+
+\paragraph{Scope and classical antecedents.}
+The recurrence, maximal coupling, and two-point likelihood-ratio
+optimization are elementary stability/probability arguments, not asserted
+to be new general principles. The contribution is their common typed
+application to read/append/commit and precise reset semantics, with
+counterexamples preventing a static cache guarantee from being mistaken
+for an autonomous rollout guarantee. No empirical language-model
+failure or universal trained-network gain estimate is implied.
+
+\subsection{A coupled stochastic metric refinement}
+One can combine the state and softmax estimates instead of treating
+a single logit discrepancy as a fixed external hazard. Suppose the exact
+and approximate states have the same metric domain, the finite action
+alphabet has diameter $D$, and the logit map has oscillation Lipschitz
+constant $L$: the oscillation of the vector difference at $s,s'$ is at
+most $L d(s,s')$. Suppose also the same-state logit defect has oscillation
+at most $\varepsilon$. Under a maximal coupling at each paired state
+and with per-step transition constants $A,B,\xi$ as above, if $x_t=\mathbb E e_t$ then
+\[
+ x_{t+1}\le A x_t+BD\tanh\left(\frac{L x_t+\varepsilon}{4\tau}\right)+\xi .
+\tag{7}
+\]
+Indeed, the conditional expected action distance is at most $D$ times
+its disagreement probability, bounded by (4). Taking expectation and
+using concavity of $\tanh$ on the nonnegative half-line proves (7).
+In particular the linear sufficient gain is
+$A+BDL/(4\tau)$ and the linear defect is
+$BD\varepsilon/(4\tau)+\xi$. The coefficient $1/(4\tau)$ cannot
+be reduced in an estimate uniform over all logit vectors and alphabets:
+the two-symbol saturators of (4), with action distance $D$, have
+$\lim_{w\downarrow0}W_1(p,q)/w=D/(4\tau)$.
+This sharp instantaneous sensitivity does not imply that a single
+fixed model realizes every iterate of (7). In particular the maximal
+coupling used to optimize path agreement is a comparison of two
+laws, not an implementable correction algorithm for a single sampled
+trajectory.
+
+This also separates a new observable, $x_t$ on cache states, from the
+full output-path discrepancy. Even when $A<1$ and (7) is uniformly small,
+the probability of ever disagreeing can approach one with horizon; (5)
+records that separate scale. If a state metric is augmented with an
+irreversible prefix mismatch indicator, it cannot be globally
+contractive under append-only updates on all pairs, because two mismatched
+prefixes can never merge. Contraction must therefore be asserted in the
+appropriate state quotient, or a genuine revision rule must be supplied.
+
+\begin{proposition}[One-head causal contamination without masking tricks]
+For every $0<\delta<1$, there is a single-head scalar causal attention decoder with uniform scores, a single initial cache value, and a perturbation of magnitude $\delta$ that flips every subsequently generated greedy token, even when the exact cache of the generated prefix is restored immediately after the first token.
+\end{proposition}
+\begin{proof}
+The initial prompt record has value $\delta/2$. Use zero keys and queries, hence exact uniform causal attention on the past records, and output two logits $(y,-y)$ where $y$ is the mean of the stored values. The two generated symbols have value embeddings $+1$ and $-1$. The exact first symbol is positive. Perturb only the cached initial value to $-\delta/2$ (an error of magnitude $\delta$); the first symbol is negative. Restore the exact cache thereafter, including the correct initial prompt value and the actual negative generated symbol. After $j\ge1$ generated symbols all of the same sign, the mean is $(\delta/2\pm j)/(j+1)$, retaining that sign. Induction proves the assertion. This typed past-read then append decoder uses one scalar head, linear readout, no arbitrary index lookup, no unbounded score range, and no continuing cache approximation. A beginning-of-step probe with zero value can be included in the causal attention denominator without changing any sign.
+\end{proof}
+
+More generally if a reference-prefix logit oscillation defect is bounded by a certified function $w_t$ of state distance, for example $w_t\le\epsilon_t+L_t^{\rm log}e_t$, no first greedy flip can precede the first $t$ where that bound reaches the unique reference margin $\gamma_t$. For an all-horizon guarantee apply the sharp finite-horizon state envelope at every such reference step. Ties need a stated tie convention. The uniform-head example shows why a positive margin lower bound (or a separate correction mechanism) cannot simply be omitted.
+
+\subsection{A shared commit read by every layer: exact amplification}
+A single erroneous cache record may be broadcast rather than copied in storage. Its influence must be counted in the receiving layers. For a fixed chunk, let $c\ge0$ bound the difference of its shared old cache, and let $e_\ell$ be the hidden error after receiver $\ell$. Assume the paired receiver maps satisfy
+\[
+ e_\ell\le a_\ell e_{\ell-1}+b_\ell c+u_\ell,
+ \qquad a_\ell,b_\ell,u_\ell\ge0.
+\]
+Let the new committed state have error at most $d c+g e_L+\zeta$, where $d,g,\zeta\ge0$. If the chunk input is identical, $e_0=0$, the exact worst-case new commit bound is
+\[
+ c'\le
+ \left(d+g\sum_{\ell=1}^L b_\ell\prod_{i=\ell+1}^L a_i\right)c
+ +g\sum_{\ell=1}^L u_\ell\prod_{i=\ell+1}^L a_i+\zeta .
+\tag{8}
+\]
+If the new chunk input itself has error at most $a_0c+u_0$, add
+$g a_0\prod_i a_i$ to the gain and $g u_0\prod_i a_i$ to the defect. Substitution proves (8), and scalar nonnegative linear receivers and commit realize equality for all nonnegative coefficients. Thus identical receivers with $a_\ell=1$, $b_\ell=b$ have shared-cache gain $d+gLb$ (plus the input term when present); the factor need not equal $L$ when receivers damp the error or ignore the shared state. If $a_\ell=a$, the sum instead is $b\sum_{j=0}^{L-1}a^j$. If the shared state is represented as an entire immutable prefix, its literal sup-distance cannot contract under append, so a contractive estimate must concern an active state quotient or an overwritten summary rather than immutability itself. Equation (8) is an exact typed state-to-state amplification law, independent of the storage cost of the old record; it does not assert that all LastKV decoder layers simultaneously maximize their Lipschitz constants.

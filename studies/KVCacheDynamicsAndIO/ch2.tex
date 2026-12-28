@@ -1,0 +1,528 @@
+% Author: Zijian Zeng
+% Affiliation: PhD in Computer Science, Institute of Computer Science and Digital Innovation, UCSI University, Kuala Lumpur, 56000, MALAYSIA
+% ORCID: 0000-0002-6038-5155
+% Email: ShawnZengAI@outlook.com
+\section{The exact two-layer composition frontier: pre- and post-export}
+\label{sec:two-layer-frontier}
+Study III established a matched three-layer direct-reuse separation
+using the explicit-table communication lower bound of Chen--Peng--Wu
+(CPW). We sharpen the construction to two layers, preserving their
+late-query problem, and distinguish the actual cache projection time.
+The key is that the first composition of CPW's two-map task has no
+late side query: the seed token can perform it before the final
+query token exists. This is not an oracle query-counting argument.
+
+\subsection{Source-grounded export timing and graph depth}
+In the published direct-reuse inference implementation of LastKV
+(\href{https://github.com/Zefan-Cai/LastKV/blob/cbc0bf67448540050bbf48fada0d87b25bc0ad9c/llm/src/lastkv/llm/modeling.py}{pinned source}),
+the local K/V at layer \(l\) is projected from the block input
+\(X_{j,l-1}\), rather than the block output \(X_{j,l}\) of chunk
+\(j\). At a completed boundary the final-layer K/V is appended to
+the deep history. The immediately previous chunk has a learned
+per-head blend of its local pair and this deep pair. An optional
+receiver-specific value gain does not change the source depth.
+The default direct-reuse architecture therefore exports depth
+\(L-1\), not \(L\).
+
+The author's
+\href{https://zefancai.com/en/blog/lastkv/}{technical note}
+and training source distinguish sharekv (one additional shared K/V
+projection from final hidden output) and perlayerkv (each receiver
+projects that final hidden output); these export depth \(L\).
+The inference reference is direct reuse only, not all three
+training variants. In the following finite computational submodel,
+post-export means the timing of these latter constructions; we
+do not identify it with a released checkpoint.
+The common mathematical graph retains normal layer edges within
+each chunk, and admits historical edges from an export depth
+\(e_l\in[0,L]\) to the input of receiver block \(l\).
+Depth zero is an embedding, not a counted block.
+
+\begin{proposition}[Exact contracted graph tradeoff]
+For fixed, teacher-forced chunk input tokens (no generated-token edges), assume every indicated historical edge is available between
+adjacent chunks, and older edges obey the same source-depth rule.
+On \(J\) chunks, the greatest number of block nodes on a directed
+path equals
+\[
+ L+(J-1)g,\qquad g=\max(0,\max_{1\le l\le L}(e_l-l+1)).
+\]
+In particular uniform pre-export \(e_l=L-1\) gives
+\(J(L-1)+1\), uniform post-export \(e_l=L\) gives \(JL\),
+and ordinary layer-local reads give \(L\).
+\end{proposition}
+\begin{proof}
+A path may enter a new chunk at most \(J-1\) times.
+An edge from prior depth \(e\) to receiving layer \(l\)
+has gain \(e-l+1\) relative to a vertical step. Summing
+these excesses while telescoping the layer index bounds the
+number of block nodes by \(L+(J-1)g\). Standard within-chunk
+or previous-local edges have zero gain. Embedding nodes are
+not counted and can only start a path. If \(g=0\), one vertical
+path attains \(L\). Otherwise choose a maximizing pair
+\((e,l)\), with \(e\ge l\). Traverse layers \(1,\ldots,e\) in
+the first chunk, repeat that edge and traverse \(l,\ldots,e\)
+in each intermediate chunk, and finally traverse \(l,\ldots,L\).
+The resulting block count is \(L+(J-1)g\).
+\end{proof}
+If a particular export is available only after more than one chunk,
+the adjacency assumption is essential; the actual DAG rather than
+this closed formula must be used. The formula is a dependency
+depth, not a depth lower bound for a function with a different
+parallel algorithm. Study III's reversed-table pointer doubling
+is an explicit warning against such a conclusion.
+
+\subsection{Finite arithmetic and exact addresses}
+Use two attention blocks, \(H=64\) query heads of square dimension
+\(h\), hidden width \(d=Hh\), and one group-shared K/V head.
+One active head suffices. All retained scalars are signed \(b\)-bit
+integers on the unit grid. We use ordinary causal support, local
+positionwise residual maps, no rotary position transformation,
+and identity normalization. This is the same explicit finite
+arithmetic submodel as Study III, not a claim about arbitrary
+floating-point kernels, literal SiLU weights, or the numerical
+normalization of the public checkpoint. The source-depth and
+previous-chunk blend restrictions, rather than those incidental
+choices, define the compared classes.
+
+Let \(n\) bound total tokens, \(q_0=\lceil\log_2(n+2)\rceil\),
+\(b=16q_0+16\), \(h\) the least square at least \(16q_0\),
+and \(P_0=2b+q_0+8\).
+Use the input-independent decomposable attention kernel
+\[
+ W(q,k)=\left\lfloor 2^{P_0}
+           \exp\big(\min(0,q^\top k/\sqrt h)\big)\right\rfloor .
+\]
+The clipping ensures a bounded finite integer summary even for
+arbitrary competing parameters. For the constructed address
+scores all logits are nonpositive, so no clipping changes the
+standard exponential. Accumulate exact integer numerator and
+denominator, divide and round coordinatewise to the nearest
+integer (fixed tie rule), giving zero output if the denominator
+is zero. A guard length
+\(g_0=P_0+b+q_0+3\) bits suffices for partial sums and signs.
+The lower bound below also applies to any fixed
+nonnegative pairwise kernel with the same bit bound and exact
+decomposable accumulation. It is not claimed for an unspecified
+nonassociative computation of floating-point weights and sums.
+
+Assign unique padded binary addresses to all table rows,
+the seed, the query and the fixed suffix tokens; let
+\(c(u)\in\{-1,1\}^a\) be their signed codes, with \(a\le3q_0+4<h\)
+in the large concrete regime below. With \(M_0=P_0\) define
+\[
+ k_v=(c(v),1,0,\ldots),\quad
+ q_u=(M_0\sqrt h\,c(u),-M_0\sqrt h\,a,0,\ldots).
+\]
+Their score is exactly \(-2M_0 d_H(c(u),c(v))\).
+Every listed projection coordinate is integral and fits the word
+length used below. A unique matching visible token has weight
+\(2^{P_0}\), and the other weights divided by this are bounded
+by \(ne^{-2M_0}\). In fact, with the floor kernel all nonmatches
+have zero integer weight, since \(2^{P_0}e^{-2P_0}<1\).
+Thus ordinary finite softmax retrieves its payload exactly.
+Even without that underflow, exact real softmax followed by
+rounding retrieves bounded integer payloads exactly whenever
+the strict error \(ne^{-2M_0}\max |v-v_{\rm match}|\)
+is less than \(1/2\). This construction is not an assumption
+that all real-valued softmax computations are hardmax.
+
+A record payload is a padded binary package, and the state
+package can be doubled coordinatewise before export. In particular
+the previous-chunk sigmoid blend can be fixed at its attained
+finite value \(1/2\). All local and deep address keys coincide
+for each token; raw table values are unchanged at all exports.
+For a state-bearing control token its first-layer local value
+is zero before it has processed the input, and its committed
+value is twice the binary package. The immediately next chunk
+therefore sees precisely the binary package, with no fractional
+retained values or requirement that a sigmoid equal one.
+Old completed table tokens have identical local/deep values.
+A controller may also use the direct-deep variant, in which case
+the doubling is unnecessary. The matching value argument covers
+any nonmatching control or current token of magnitude at most two.
+
+\subsection{Two-layer direct-reuse construction on the exact CPW task}
+For \(L=2\), CPW v1 Definition 2.1 uses
+\(N_0=m,\ N_1=mn_1\), maps
+\(z_1:[m]\to[m]\), \(z_2:[mn_1]\to[mn_1]\), an independent
+seed \(i_0\in[m]\) and late query \(w\in[n_1]\).
+The answer is
+\[
+ i_1=z_1(i_0),\qquad i_2=z_2(w,i_1),
+\]
+where the second address is the indicated pair in the product
+domain. The exact input block order is \(z_2,z_1,\) seed, query,
+as unambiguously specified by the block positions in CPW Lemma 3.1.
+Every table row is a token with public address, raw output bits
+and type marker. The two terminal input tokens carry the seed
+and the late query respectively; neither knows the other input
+in advance. We optionally append two fixed step tokens, whose
+initial contents depend on the public task dimensions only.
+All chunks have one token. The same input is given to both
+competing classes, and no generated reasoning token or external
+table lookup is available.
+
+\begin{theorem}[Matched two-layer direct-reuse upper construction]
+The described two-layer pre-export recurrent class solves every
+CPW two-map input, with or without the fixed suffix, using the
+finite width and precision above and one shared $h$-dimensional key/value pair
+per token. This includes the midpoint previous-chunk blend.
+\end{theorem}
+\begin{proof}
+A table token retains its raw address and value. Its irrelevant
+attention result is ignored by the local residual map.
+When the seed token arrives, its input already contains \(i_0\).
+Its first-layer query selects the table row \((1,i_0)\);
+the output \(i_1\) is exact by the address lemma. The first
+local residual map writes \(2i_1\) in bit-package notation into
+a dedicated history register. In particular the first-layer
+local V of this seed was zero, because the seed input used
+its \(i_0\) only in the query-address register. The seed's
+second-layer pre-attention K/V now commits its unique seed
+address and the doubled \(i_1\). This commitment is to the
+input of the last block; its final MLP output is not used.
+
+At the query token, the first attention block selects the
+unique preceding seed address. With the midpoint blend the
+deep doubled package and the zero seed local value yield
+exactly \(i_1\). The query's own input contains the late
+\(w\). Its first local map concatenates those two binary fields
+with table tag 2 into the second-layer query address.
+If there is no suffix, the query's second attention block
+retrieves \(z_2(w,i_1)\) directly from the older explicit
+table, and the final local map returns the answer. No further
+export is required.
+
+If the suffix is present, the query's first map instead commits
+a doubled package \((i_1,w)\) at the input to layer two,
+with its own static query-token address. The first fixed step
+token in turn reads this package from that preceding address
+at layer one and copies its doubled version into its own
+pre-export register; the final fixed step token reads the
+package at layer one and performs the second table lookup
+at layer two. Any intermediate local map that is not used
+for a computation can simply preserve the relevant registers.
+If an unused read has no match, its output is ignored.
+All histories are fixed teacher-forced tokens, with no
+input-dependent auxiliary suffix.
+
+The active reads occupy a constant number of padded binary
+fields of length at most \(q_0\), and local routing and copying
+are fixed positionwise maps. They can be implemented by one
+hidden-layer ReLU maps: for binary fields \(u,r\), the identity
+\(\operatorname{ReLU}(u+r-1)=ur\) gates a bit by a one-hot
+role; mutually exclusive phase gates select the desired
+fields. Subtract an old register and add the new register
+through the residual to implement an overwrite. Doubling is
+linear and static addresses, role flags, and separate query
+coordinates are preserved. A conservative \(20h\) workspace
+and \(32h\) hidden ReLU coordinates fit \(d=64h\). The
+assembled address is a concatenation of binary fields, not
+an uncharged arithmetic oracle. The final index can be read
+as its binary coordinates or as affine logits
+\(\ell_a=2a i_2-a^2,\ a\in[N_1]\), whose correct class
+has margin at least one; these integers fit the chosen
+\(b\)-bit arithmetic. The local value and key choices above
+are linear projections of the appropriate existing residual
+registers. In particular the new state is visible at precisely
+the actual last pre-attention projection time.
+\end{proof}
+
+This schedule is possible only because the first of the two CPW
+lookups does not require the late \(w\), and because the final
+lookup does not need to commit a subsequent state.
+It does not show that two pre-export blocks can implement
+two \emph{adaptive} attention lookups followed by an export
+within a single token.
+
+\paragraph{Post-export schedule and exact timing difference.}
+With a post-output export the preceding construction works as well:
+preserve the first-layer package through the second local map
+and project it from the final output. There is also a different
+two-read control schedule. Let the seed commit the doubled
+package \(i_0\) from its final output. At the query token the first
+block reads the seed package and the second retrieves \(z_1(i_0)\);
+the second local map forms the doubled pair \((i_1,w)\), which
+post-export exposes at the query-token address. The fixed step
+token can read it and then fetch \(z_2(w,i_1)\), returning the
+answer or committing it for a last fixed read. This schedule
+requires exactly the layer-two output export for its intermediate
+query token. If the same local updates are used with direct
+reuse, its layer-two read happens after the history snapshot,
+so the updated \(i_1\) is not in that snapshot. This identifies
+a precise construction failure, not an impossibility theorem
+for alternative pre-export parameters: the preceding theorem
+has already exhibited a different successful pre-export schedule.
+Shared and receiver-specific projections of the final hidden
+state can both select the same package registers in this
+submodel. No claim of universal simulation by the concrete
+released SiLU/RoPE/RMSNorm checkpoint is made.
+
+\subsection{Acyclic two-layer lower bound, including the fixed suffix}
+We use CPW, \href{https://arxiv.org/html/2412.02975v1}
+{arXiv:2412.02975v1}, directly. Their Theorem 1.1 is a lower
+bound for specific sequential-composition tasks, not generic
+pointer chasing; their proof proceeds by the communication
+reduction of Lemma 3.1 and the deterministic communication
+lower bound of Theorem 4.1. Their exact parameter choice
+in Eqs. (4)--(5), with \(L=2\) and message parameter
+\(\mathcal B\), is
+\[
+ K=(2\mathcal B)^8 8^8,\qquad
+ m=K^{10},\quad n_1=K^4,\qquad (N_0,N_1)=(K^{10},K^{14}).
+\]
+We use the suffix length two, so \(n=N_0+N_1+4\).
+In CPW's autoregressive communication model, parties
+\(2,1,0,-1\) own \(z_2,z_1,i_0,w\) in this order.
+At each of two epochs every receiver can send its state
+to an earlier sender and obtain a reply, but the sender
+does not retain the receiver's request. The allowed response
+length to party \(i\) is \(2\mathcal B\,m(i)\) bits, where
+\(m(i)=N_{i-1}\) for \(i=1,2\), \(m(0)=m(-1)=1\).
+Theorem 4.1 excludes every exact deterministic protocol
+in two epochs for this parameterization.
+
+\begin{theorem}[Matched acyclic lower bound]
+For all sufficiently large \(\mathcal B\), no ordinary
+two-layer causally masked, layer-local full-cache Transformer
+of the common finite-precision resources and decomposable
+arithmetic specified above solves every input of the stated
+padded CPW task. The recurrent pre-export and post-export
+models do solve every input.
+\end{theorem}
+\begin{proof}
+Suppose such an acyclic Transformer solves the task. Simulate
+it in CPW communication: each table party locally simulates
+all its tokens, the seed party its seed, and the final query
+party its query plus the two fixed suffix tokens. The final
+party's CPW input size is still one because the suffix is
+public and fixed. At the beginning of each layer, every
+party knows all its own previous-layer residuals and hence
+its local query, key and value projections. To simulate
+attention for each receiver token/head, request from each
+earlier party the partial numerator and denominator computed
+using the receiver query and the earlier party's own
+legitimate previous-layer K/V. The sender can compute these
+without retaining the request. The receiver adds all block
+summaries and its within-block causal contribution, performs
+the exact division and rounding, and applies its local
+residual maps. This gives exact layer simulation by induction.
+The acyclic ordering is crucial: the earlier party's K/V is
+a projection of its own previous-layer states, never a
+projection of a state computed by the same layer or of a
+future token.
+
+With \(r\) simulated tokens in the receiving party the reply
+needs at most \(rH(h+1)g_0\) bits. For ordinary parties
+\(r=m(i)\); for the final party \(r=3\).
+Including a factor two for a conservative coding convention,
+the sufficient budget is
+\[
+ 6H(h+1)g_0\le\mathcal B.
+\]
+The response can be padded to CPW's prescribed length.
+For fixed depth and suffix, \(n\) is polynomial in
+\(\mathcal B\), so \(h,b,P_0,g_0=O(\log\mathcal B)\)
+and the inequality holds for sufficiently large
+\(\mathcal B\). Concretely at \(\mathcal B=2^{48}\) the integer
+definitions give
+\[
+ q_0=5825,\quad b=93216,\quad h=93636,\quad
+ P_0=192265,\quad g_0=291309,
+\]
+and \(6\cdot64(h+1)g_0=10474483519872<2^{48}\).
+The wide integers are theoretical resource bounds, not an
+experimental hardware measurement. Thus the simulated
+Transformer would solve the hard CPW task in two communication
+epochs, contradicting their Theorem 4.1. With no suffix the same
+argument uses fewer tokens and a smaller message factor.
+The recurrent positive statements are the preceding constructions.
+\end{proof}
+
+These are conditional imports of a \emph{proved} external
+communication theorem and an internally supplied construction
+in the indicated finite arithmetic model. They require no
+complexity conjecture or oracle. The result does not transfer to
+arbitrary infinite precision, input-dependent global masks,
+a model allowed generated reasoning tokens or arbitrary replay,
+or an arithmetic with no finite additive block summaries.
+It is not a new lower bound on the entire class of Boolean
+circuits. The input length and parameter family used by CPW are
+extremely large; the two-layer separation concerns exact
+worst-case expressivity and does not predict trained-model
+accuracy at practical prompt lengths.
+
+If all these tokens are placed in a single chunk, neither
+pre- nor post-export gives shared completed history during
+processing. The causal layer graph reduces to the conventional
+two-layer computation, and the very same lower bound applies.
+Conversely, the explicit construction uses the intermediate seed
+commit even in the unpadded task. At fixed input, \(C=1\) and
+\(C\ge n\) are therefore genuinely different computational
+interfaces.
+
+
+\subsection{Opposite recall separation at the default projected width}
+At depth two the preceding Study III value-only cut is not enough:
+two independent \(h\)-word value payloads need not exceed one
+\(2h\)-word shared K/V record. We instead use the key coordinates
+themselves as independent data, recoverable via an explicit
+threshold-attention interface. This strengthens the matched
+comparison without assuming that storing a key is equivalent
+to storing a value.
+
+\begin{theorem}[Matched two-layer incomparability with key and value payloads]
+Use the same finite arithmetic, \(H,h,d,b,P_0\), chunk size
+\(C=1\), and one previous buffered chunk as above.
+Suppose the shared-memory class has at most \(2h\) retained words
+per old token, including its exported key and value or any other
+encoding of that width. It may export either before or after
+the last block. There is a concrete recall task solvable by
+the ordinary full-KV acyclic model, but unsolvable on some input
+by every shared-memory encoder in the stated complete-state
+budget. Together with the CPW task this gives strict
+incomparability at the same local resources, for either
+pre- or post-export sharing.
+\end{theorem}
+\begin{proof}
+For \(N=10^6\) old records choose independent data for each
+of the two layers. Let \(a\le3q_0+4\) be the length of a unique
+public signed binary record address, padded if necessary, and
+put \(k_0=h-a-2\). Each layer of each old record has
+\(k_0\) independent key symbols \(u_j\in[0,2^{16}-1]\) and
+\(h-1\) independent value symbols \(v_j\in[0,Q-1]\),
+\(Q=2^{b-3}\). Indices start at zero in these symbol alphabets.
+Give every historical token a public address, raw payload
+registers, type and query registers, and separate layer read
+accumulators. Historical K/V projections at layer \(l\) are
+\[
+ K_i=(c(i),1,0,u_{i,1},\ldots,u_{i,k_0}),\qquad
+ V_i=(1,v_{i,1},\ldots,v_{i,h-1}),
+\]
+with that layer's own independent symbols; their raw
+registers are preserved by the local maps.
+Append one fixed public padding token with a distinct dummy
+address and fixed payloads. At the cutoff after this token
+the \(N\) records are older than the previous-local buffer.
+The final query token has its own K/V sentinel
+\[
+ K_*=(0^a,0,1,0^{k_0}),\qquad V_*=(-1,0^{h-1})
+\]
+at both layers. This is the visible current token in the ordinary
+causal support, not an external appended observation. All these K/V
+arrays are linear selections of existing token registers.
+
+The final input query publicly specifies a target record address
+\(i\), a layer \(l\), a coordinate, an integer threshold, and
+whether the requested symbol is a key or a value. It supplies a
+public query vector accordingly. Put \(M_1=P_0\,2^{16}\).
+For a key coordinate \(j\), threshold
+\(1\le\tau<2^{16}\), use
+\[
+ q_{\rm key}=(M_1\sqrt h\,c(i),
+       -\sqrt h(M_1a+P_0\tau),0,\ P_0\sqrt h\,e_j).
+\]
+The sentinel has score zero. Every historical token with
+address \(i'\) has score
+\[
+ -2M_1 d_H(c(i),c(i'))+P_0(u_{i',j}-\tau).
+\]
+At a nonmatching address this is strictly less than
+\(-P_0\); at the matching address it is nonnegative iff
+\(u_{i,j}\ge\tau\), and otherwise at most \(-P_0\).
+The finite kernel \(W\) therefore assigns full weight
+\(2^{P_0}\) to the sentinel and also to the target iff the
+threshold passes, and exactly zero to all remaining tokens.
+Here \(\lfloor2^{P_0}e^{-P_0}\rfloor=0\).
+The read marker is consequently \(0\) iff the target passes,
+and \(-1\) otherwise. These are exact integers, and score
+\(2\,{\rm marker}+1\) gives the threshold answer with margin one.
+
+For a value-coordinate threshold query use instead
+\[
+ q_{\rm val}=(M_1\sqrt h\,c(i),-M_1\sqrt h\,a,
+             -P_0\sqrt h,0^{k_0}).
+\]
+The sentinel and every nonmatching token underflow, and the
+unique matching record has full weight. Thus the read is
+exactly its V payload and thresholding any selected coordinate
+gives the requested answer. In this value-query mode
+the public threshold is \(1\le\tau<Q\).
+All query coordinates above fit the retained integer word:
+the largest is bounded by \(M_1\sqrt h(a+1)\), vastly less
+than \(2^{b-1}\) at the concrete parameters. Exact partial
+sums use the guard width already specified, including the
+possible signed marker. We use the clipped finite kernel
+explicitly: under unconstrained real softmax a large positive
+key-mode score would not equal the sentinel's weight. We
+claim this exact threshold circuit for the declared common
+finite arithmetic, not for arbitrary implementations.
+
+Both attention layers evaluate their own layer-specific K/V
+payloads with the corresponding public query vector; store
+the two results in separate registers. The other historical
+tokens can query their own address using value mode and
+ignore any unused outputs. The original input payloads
+remain available at the appropriate projections.
+At the final query select the requested layer and value
+coordinate by the one-hot selector. In key mode select instead
+the marker plus one. Each selected candidate is nonnegative and
+less than \(Q\), so the local ReLU identity
+\(\operatorname{ReLU}(v+Qs-Q)\) realizes selection by a bit \(s\).
+Let \(T\) be the selected quantity, \(r_{\rm key}\) the public
+key-mode bit, and \(\tau_{\rm val}\) equal the value threshold
+in value mode and zero otherwise. The final score
+\(2T-2\tau_{\rm val}+1-2r_{\rm key}\) gives exactly either
+desired threshold. It has integer margin one and fits the
+word length. Input payloads, selectors, public vectors and
+accumulators occupy less than \(20h\) residual coordinates;
+a fixed \(32h\)-width ReLU map suffices, within \(d=64h\).
+Thus the opposite task is solved by a single fixed
+full layer-local model, not by a different model for each
+threshold or layer.
+
+Every two different histories differ at some key or value
+symbol and an allowed integer-threshold query distinguishes
+them. Exact success for every query therefore forces the
+complete state map to be injective. Their number of independent
+bits is
+\[
+ m_{\rm in}=N[2(h-1)(b-3)+32(h-a-2)].
+\]
+The shared class is allowed \(2h bN\) bits of old committed
+history; \(4hb\) bits of recent layer-local buffers;
+an additional \(2hb\) bits of duplicated recent deep
+record; one whole residual vector of \(db\) bits; and
+64 bits of history-bearing metadata. The full cutoff
+cap is therefore
+\[
+ S\le bh(2N+70)+64.
+\]
+There is no other history access: old raw records, previous
+activations, outputs, replay, and arbitrary auxiliary state
+would have to be counted if admitted. The post-cut
+computation may otherwise be arbitrary. At the numerical
+parameters \(h=93636,\ b=93216,\ a\le17479\),
+\[
+ m_{\rm in}-S
+ \ge N(26h-32a-2b-58)-70bh-64>0
+\]
+for \(N=10^6\). Thus more old histories than complete states
+are possible, proving failure on at least one future query.
+The CPW recurrent upper construction fits the same projected
+width and the lower against full acyclic models was independent of
+this storage cap. This proves the advertised incomparability.
+\end{proof}
+
+The preceding lower covers a \emph{projected} \(2h\)-word
+committed archive (or a still narrower one), not an arbitrary
+hidden-state archive of width \(d=64h\), nor an implementation
+retaining all receiver-specific projections of a hidden state.
+In those cases the available state alphabet can be much larger,
+so the recall separation does not follow at that budget.
+The source-specific distinction matters especially for perlayerkv.
+The construction also relies on the clipped finite attention
+arithmetic explicitly shared between the compared classes.
+It is not a universal statement about arbitrary floating-point
+checkpoint semantics or unconstrained approximations.
+

@@ -1,0 +1,14 @@
+Author: Zijian Zeng
+Affiliation: PhD in Computer Science, Institute of Computer Science and Digital Innovation, UCSI University, Kuala Lumpur, 56000, MALAYSIA
+ORCID: 0000-0002-6038-5155
+Email: ShawnZengAI@outlook.com
+
+Three pdflatex passes (halt-on-error, nonstopmode) completed.
+Final log: zero errors, zero undefined citations/references, zero LaTeX warnings and zero overfull boxes.
+PDF title, author, affiliation/ORCID/email metadata and title-page text inspected.
+Title:           Dynamics, Commit Timing, and IO Limits of KV-Cached Causal Attention
+Subject:         PhD in Computer Science, Institute of Computer Science and Digital Innovation, UCSI University, Kuala Lumpur, 56000, MALAYSIA; ORCID 0000-0002-6038-5155; ShawnZengAI@outlook.com
+Author:          Zijian Zeng
+Pages:           33
+Page size:       612 x 792 pts (letter)
+Three analytic PDF and PNG figure pairs are embedded/reproducible.

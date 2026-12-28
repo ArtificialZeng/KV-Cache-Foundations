@@ -1,0 +1,443 @@
+% Author: Zijian Zeng
+% Affiliation: PhD in Computer Science, Institute of Computer Science and Digital Innovation, UCSI University, Kuala Lumpur, 56000, MALAYSIA
+% ORCID: 0000-0002-6038-5155
+% Email: ShawnZengAI@outlook.com
+\section{Joint Euclidean noise: a strict finite feedback advantage}
+\label{sec:euclidean-feedback}
+
+\subsection{Channel conventions and previous results}
+
+Consider a finite message alphabet of size $J$, a deterministic encoder
+with ideal noiseless feedback, and $M$ scalar rounds
+\[
+ u_i=u_i(j,y_{<i})\in[-A,A],\qquad y_i=u_i+e_i,
+ \qquad \sum_{i=1}^M e_i^2\le\eta^2
+\]
+for fixed $A,\eta>0$. The decoder observes the entire transcript.
+Zero error means correctness for every message and every admissible
+noise vector. Write $J_{\rm fb}(M,A,\eta)$ for the optimal message
+count; $J_{\rm na}$ is its nonadaptive counterpart, with signals
+independent of the feedback. The encoder may be nonlinear and
+discontinuous unless a specific result assumes measurability.
+This is a bounded scalar interface; it does not endow every fixed
+attention architecture with this signal alphabet.
+
+There is no quantifier distinction here between omniscient and causal
+adversaries for \emph{deterministic zero error}. Every fixed admissible
+noise vector is already an open-loop (hence causal) policy. Conversely
+the realized error vector of a causal policy on any message is one of
+the admissible vectors. Even if one asks for a common message-blind
+causal policy seeing the current signal, a pairwise collision witness
+can be realized by forcing its specified common transcript one coordinate
+at a time, whenever the remaining energy permits that move, and using
+zero noise otherwise. On the two witness messages the full path is
+affordable. Average-case stochastic errors, private randomized codes
+and an adversary prohibited from observing the current signal are
+different games.
+
+Study III's exact box-noise theorem
+(\href{https://github.com/ArtificialZeng/KV-Cache-Foundations/blob/4cb84e48/studies/KVCacheContentAndComplexity/bridge.tex}{Study III, bridge.tex})
+gives, for the per-round bound $|e_i|\le\eta$,
+$J_{\rm fb}=\lceil A/\eta\rceil^M=J_{\rm na}$.
+That result relies on a coordinatewise midpoint quantizer and an
+equispaced alphabet with spacing strictly greater than $2\eta$.
+It must not be transferred as an exact law to a joint Euclidean budget.
+
+The classical feedback-coding firewall is substantial.
+Berlekamp's 1964 MIT thesis
+(\url{https://dspace.mit.edu/entities/publication/915c31ef-47f7-48f6-bf18-495b379054a0})
+concerns discrete memoryless forward channels and noiseless feedback;
+the author's published abstract describes improvements at low rates.
+Zigangirov, \emph{On the Number of Correctable Errors for Transmission
+over a Binary Symmetrical Channel with Feedback}, 1976,
+\url{https://www.mathnet.ru/eng/ppi1683}, explicitly formulates the
+binary block problem with a bounded number of symbol errors in
+Section 1 and proves attainment of the Berlekamp bound in Theorem 2.
+The full Russian paper was directly inspected; its Section 2 uses an
+interval-update strategy rather than Euclidean energy-constrained
+continuous signals. The MIT thesis full PDF endpoint was unavailable
+during this audit; the primary repository record, thesis abstract,
+and Zigangirov's explicit statement of Berlekamp's theorem were
+accessible. The contemporary primary paper \emph{List Decoding Bounds
+for Binary Codes with Noiseless Feedback}
+(ITCS 2025,
+\url{https://drops.dagstuhl.de/storage/00lipics/lipics-vol325-itcs2025/html/LIPIcs.ITCS.2025.60/LIPIcs.ITCS.2025.60.html},
+Section 1 and Theorems 1--2) further treats adversarial binary Hamming
+corruption and lists. These are genuine antecedents for feedback
+advantages. None is imported as an exact continuous-real,
+joint-energy capacity theorem. Our concrete finite result below
+is independently proved and makes no claim to solve general
+feedback-coding capacity.
+
+\subsection{Exact two-round feasibility criterion}
+
+Normalize $A=1$ when proving scale-invariant assertions, or keep
+$A>0$ explicitly. Fix first-stage signals $a_1,\ldots,a_J\in[-A,A]$.
+For a received first output $z\in\mathbb R$, an index $j$ is active if
+$|z-a_j|\le\eta$. Its remaining noise radius is
+\[
+ r_j(z)=\sqrt{\eta^2-(z-a_j)^2}.
+\]
+Both parties know $z$, hence know the active set and all these radii,
+without knowing the true message at the receiver.
+
+\begin{theorem}[Exact two-round criterion]
+\label{thm:feedback-two-round}
+A given first-signal list admits an error-free two-round feedback
+code if and only if for every $z$ with $k\ge2$ active messages,
+\[
+ \boxed{2\sum_{j\ {\rm active}}r_j(z)-r_{(1)}(z)-r_{(2)}(z)<2A,}
+\]
+where $r_{(1)},r_{(2)}$ denote the two largest active radii.
+\end{theorem}
+\begin{proof}
+For a fixed first output $z$, the second signals $b_j(z)\in[-A,A]$
+must have pairwise disjoint closed intervals
+$[b_j(z)-r_j(z),b_j(z)+r_j(z)]$ over active $j$.
+Otherwise the common point is a physically admissible second output
+for two distinct messages under the same first output, since the
+remaining radii exactly account for their first-round error costs.
+Conversely disjointness at every admitted first output permits
+unique decoding.
+
+Order the active centers increasingly. Every consecutive center gap
+must be \emph{strictly} larger than the sum of the two corresponding
+radii, including when both radii are zero. Consequently the span of
+the centers must be strictly larger than twice the sum of all radii
+minus the two endpoint radii. The minimum such required span is
+obtained by placing the largest two radii at the ends.
+This proves necessity. For sufficiency choose that order, break ties
+by message indices, and use gaps equal to the corresponding
+radius sums plus
+\[
+ \frac{2A-(2\sum r_j-r_{(1)}-r_{(2)})}{k-1}>0.
+\]
+With first center $-A$, the last center is $A$ and all closed
+intervals are pairwise disjoint. If only one message is active,
+choose any second signal; if none is active the first output is
+unreachable. This gives a deterministic Borel rule (continuous radii
+on their active sets and finite comparisons with tie-breaking).
+\end{proof}
+
+The strict inequality is essential. Closed noise balls allow both
+messages at a common boundary point. This criterion reduces the
+two-round problem to a one-dimensional first-signal configuration
+and a uniform inequality in the common first transcript, not a
+static Euclidean packing in two dimensions.
+
+\subsection{A sharp four-versus-three feedback separation}
+
+\begin{theorem}[Exact low-dimensional separation]
+\label{thm:feedback-four-three}
+For every
+\[
+ A\le\eta<A\sqrt{1+1/1600}
+\]
+one has
+\[
+ \boxed{J_{\rm fb}(2,A,\eta)=4,\qquad
+ J_{\rm na}(2,A,\eta)=3.}
+\]
+\end{theorem}
+\begin{proof}
+Scale $A=1$. For the adaptive lower bound choose
+\[
+ (a_1,a_2,a_3,a_4)=(-1,-19/20,19/20,1).
+\]
+Check Theorem~\ref{thm:feedback-two-round} in three cases.
+
+If exactly two messages are active, their radius sum is maximized
+over their common first-output interval at the midpoint of their
+first signals. Indeed $t\mapsto\sqrt{\eta^2-t^2}$ is concave on
+$[-\eta,\eta]$ and the sum is symmetric about that midpoint.
+The minimum first-signal gap is $1/20$. Thus the radius sum is
+at most $2\sqrt{\eta^2-1/1600}<2$.
+
+If three messages are active, at least one first signal in each of
+the two separated clusters must remain. Therefore
+$|z|\le\eta-19/20$. Since $\eta<\sqrt{1+1/1600}<1+1/3200$,
+we have $|z|< 1/20+1/3200$.
+Every active first signal has $|a_j|\ge19/20$, so
+$|z-a_j|>9/10-1/3200>89/100$. Consequently
+\[
+ r_j^2<1+1/1600-(89/100)^2<1/4.
+\]
+The required center span, a sum of the two largest radii
+and twice the other radius, is strictly less than two.
+
+If all four messages are active, then $|z|\le\eta-1<1/3200$.
+Now $|z-a_j|>19/20-1/3200>949/1000$, so
+\[
+ r_j^2<1+1/1600-(949/1000)^2<1/9.
+\]
+The required center span is a sum of six terms, each less than
+$1/3$, hence again strictly below two. These cases exhaust the
+criterion. Thus four messages can be transmitted.
+
+For the matching adaptive upper bound, the following slightly more
+general fact is useful: if $\eta\ge1/\sqrt2$, no three first
+signals can lie in an interval of length one. At the midpoint of
+the extreme first signals all three radii are at least
+$\sqrt{\eta^2-1/4}\ge1/2$. Their required center span is at least
+two, violating the strict criterion. Partition $[-1,1]$ into
+two half-intervals of diameter one (choose any consistent convention
+at zero). Each may contain at most two messages. Hence
+$J_{\rm fb}\le4$ in the asserted regime.
+
+For a nonadaptive code, each message corresponds to a point of
+$[-1,1]^2$ and its possible outputs are its closed disk of radius
+$\eta$. Zero error requires all pairwise distances strictly greater
+than $2\eta$. Among any four points of this square some pair of
+points has distance at most two. If their convex hull is a
+quadrilateral, its perimeter is at most eight: each edge's length
+is at most its sum of absolute coordinate increments, and the
+total variations of the two coordinates around a convex polygon
+are at most four each. Thus some edge has length at most two.
+Otherwise some point $x$ belongs to the convex hull of at most
+three other points $v_i$. Write $x=\sum_i\lambda_i v_i$,
+$\lambda_i\ge0$, $\sum_i\lambda_i=1$. The variance identity gives
+\[
+ \sum_i\lambda_i\|x-v_i\|^2
+ =\sum_{i<j}\lambda_i\lambda_j\|v_i-v_j\|^2
+ \le8\sum_{i<j}\lambda_i\lambda_j\le8/3<4.
+\]
+At least one pair is again closer than two. Repeated points are
+already indistinguishable. Therefore no nonadaptive code with four
+messages exists for $\eta\ge1$.
+
+Finally the three points $(-1,-1),(1,-1/2),(-1/2,1)$ have
+minimum squared distance $17/4$, strictly greater than $4\eta^2$
+throughout the asserted regime. They give the matching nonadaptive
+lower bound. Rescaling proves the claim.
+\end{proof}
+
+This is a strict comparison at the same amplitude, same number
+of real-valued reads, same deterministic zero-error quantifier,
+and same joint adversarial energy. It is not obtained by
+charging feedback observations differently from open-loop reads.
+
+\begin{proposition}[Exact high-noise regimes]
+For two rounds,
+\[
+ J_{\rm fb}(2,A,\eta)=J_{\rm na}(2,A,\eta)=
+ \begin{cases}
+ 2,&\sqrt5 A/2\le\eta<\sqrt2 A,\\
+ 1,&\eta\ge\sqrt2 A.
+ \end{cases}
+\]
+For arbitrary $M$, at least two messages are possible whenever
+$\eta<A\sqrt M$, and exactly one is possible when
+$\eta\ge A\sqrt M$.
+\end{proposition}
+\begin{proof}
+For $\eta>A$, consider any pair of distinct first-stage signals
+and their midpoint. Both messages are active there, with radius
+$\sqrt{\eta^2-|a_i-a_j|^2/4}$. Feasibility for the pair forces
+$|a_i-a_j|>2\sqrt{\eta^2-A^2}$.
+If $\eta\ge\sqrt5 A/2$ this gap must be strictly greater than $A$,
+so at most two signals fit in the interval of length $2A$.
+Nonadaptive antipodal corners of the $M$-dimensional cube have
+distance $2A\sqrt M$ and give two messages below that threshold.
+At or above the threshold an adversary forces the all-zero
+transcript by taking $e_i=-u_i(j,0,\ldots,0)$ inductively.
+The total cost is at most $MA^2$, so every message yields
+the same transcript.
+\end{proof}
+
+The intermediate two-round regimes outside the displayed intervals
+are not classified here. In particular, the four-versus-three
+construction is an exact local regime, not a general capacity
+formula for $M\ge2$.
+
+\subsection{Dimension-uniform high-resolution scaling}
+
+Write $v_M=\pi^{M/2}/\Gamma(M/2+1)$ for the volume of the Euclidean
+unit ball in dimension $M$. For any $A,\eta>0$,
+\[
+ \max\left\{1,\frac{(A/\eta)^M}{v_M}\right\}
+ \le J_{\rm na}(M,A,\eta)\le J_{\rm fb}(M,A,\eta)
+ \le \left\lceil\frac{A\sqrt M}{\eta}\right\rceil^M.
+\]
+For the lower bound take a maximal collection of points in the
+cube with mutual distances strictly greater than $2\eta$.
+Such a collection is finite: disjoint balls of a fixed positive
+radius around its points lie in a bounded set. Maximality implies
+that the closed balls of radius $2\eta$ cover the cube. Comparing
+volumes gives the lower bound; the smaller closed balls of
+radius $\eta$ are pairwise disjoint, as required for decoding.
+For the upper bound set $K=\lceil A\sqrt M/\eta\rceil$ and
+partition the signal interval into $K$ equal-width bins. At every
+round replace the transmitted scalar by that bin's midpoint.
+The squared error is at most $\eta^2/M$ in each coordinate,
+hence the causal quantizer respects the joint energy budget.
+There are at most $K^M$ resulting transcripts regardless of
+feedback. Zero-error decoding requires distinct transcripts for
+distinct messages. This is precisely the box adversary at
+per-coordinate noise radius $\eta/\sqrt M$.
+
+Using Stirling's formula for $v_M$, put $t=A\sqrt M/\eta$.
+For $t\ge1$, both logarithmic capacities obey, with an absolute
+constant in the error term,
+\[
+ \log J_{\rm na}=M\log t+O(M),
+ \qquad
+ \log J_{\rm fb}=M\log t+O(M).
+\]
+Indeed $\log J_{\rm na}\ge M\log t-
+(M/2)\log(2\pi e)+O(\log(M+1))$, and the upper bound is
+$M\log(t+1)\le M\log t+M\log2$. In the high-resolution regime
+$t\to\infty$, the leading logarithmic term is exactly the same
+for adaptive and nonadaptive coding. This does not preclude
+strict advantages in finite dimension, as proved above.
+
+\paragraph{A sharper geometric upper bound for measurable feedback.}
+For Borel encoding rules, each message defines a triangular
+bijection from the full error space $\mathbb R^M$ to output space:
+the inverse is $e_i=y_i-u_i(j,y_{<i})$.
+The map preserves Lebesgue measure, by successive translations
+in the last coordinate and Fubini induction on the preceding
+coordinates. Thus the set of transcripts for each message under
+the closed error ball has volume $v_M\eta^M$ even with feedback.
+These sets must be disjoint, and each lies in the Minkowski
+sum of the amplitude cube and the error ball. Consequently
+\[
+ J_{\rm fb}\le
+ \frac{\sum_{j=0}^M\binom Mj(2A)^{M-j}v_j\eta^j}
+ {v_M\eta^M},\qquad v_0=1.
+\]
+For the numerator, classify a point by the $j$ coordinates outside
+the cube. The $M-j$ remaining coordinates have interval length
+$2A$, and the outward offsets in the $j$ coordinates form
+one orthant of a radius-$\eta$ ball. Summation over all
+$2^j$ choices of outward signs and $\binom Mj$ coordinate subsets
+gives the formula, with shared boundaries of zero volume.
+This is a direct adaptive sphere-volume bound; it is not valid
+for nonmeasurable signaling merely by invoking Fubini. The midpoint
+quantization upper bound needs no measurability. Both may be used
+together when their hypotheses hold.
+
+\subsection{Cache-state cut and applicability to attention}
+
+If the encoder uses only an $s$-bit retained cache state and no
+message-dependent side signal, any two messages with the same
+state produce the same transcript under identical noise by induction.
+Thus both capacities are capped at $2^s$. This is an exact additional
+cap in the present unrestricted finite-message interface: choose a
+subset of any optimal message family and encode its index in the
+state. The maximum exists because the set of achievable integer
+message counts is nonempty and bounded by the quantization estimate.
+There is no justification for multiplying an $s$-bit budget and a
+readout-capacity budget as if they were independent sources.
+
+The finite advantage is a statement about the admitted scalar
+signal interface. In the unconstrained global content-aware
+attention model on a centered cube, a transfer is possible if
+each selected archive can emit any scalar in the required
+symmetric amplitude interval. For instance for two values
+$x=(v,-v)$ with $v>0$, row ratio at most $\kappa>1$ permits
+every scalar in $[-\alpha v,\alpha v]$, where
+$\alpha=(\kappa-1)/(\kappa+1)$. Choose four distinct values
+$v$ sufficiently near the maximal allowed $V$, and four
+nearby archives. If the controller knows the archive and
+may choose any admissible row from each transcript, it can
+realize the four-message feedback code with slightly decreased
+amplitude $A'<\alpha V$. The strict four-message interval
+persists for $\eta$ chosen strictly inside it at amplitude
+$\alpha V$, by taking $A'$ sufficiently close to $\alpha V$.
+Any nonadaptive code still has amplitude at most $\alpha V$,
+so the three-message upper bound applies. This construction
+allows the row to depend on content and the feedback output;
+it is not an adaptive advantage theorem for fixed public keys
+and a read-only unknown archive. In fact Study II's deterministic
+full-ball fixed-row minimax theorem excludes a feedback improvement
+under its different recovery domain and row-information interface.
+These are compatible sharp statements rather than a universal
+capacity or architectural expressivity ordering.
+
+\subsection{A different constraint: total signal energy per path}
+
+A Euclidean \emph{signal} ball is not the amplitude cube used in
+Theorem~\ref{thm:feedback-four-three}. Replace the per-round signal
+constraint by the per-path requirement
+\[
+ \sum_{i=1}^M u_i(j,y_{<i})^2\le A^2,
+\]
+on every admissible path, while independently maintaining
+$\sum_i e_i^2\le\eta^2$. Denote the capacities by
+$J^{\rm ball}_{\rm fb},J^{\rm ball}_{\rm na}$.
+An energy budget on expected signals would be a different constraint.
+
+\begin{theorem}[Signal-ball collapse and volume scaling]
+\label{thm:signal-ball-IV}
+If $\eta\ge A$, then
+$J^{\rm ball}_{\rm fb}=J^{\rm ball}_{\rm na}=1$.
+If $0<\eta<A$, two messages are possible nonadaptively. Moreover,
+for Borel feedback rules,
+\[
+ \max\left\{2,\left(\frac{A}{2\eta}\right)^M\right\}
+ \le J^{\rm ball}_{\rm na}\le J^{\rm ball}_{\rm fb}
+ \le (1+A/\eta)^M\qquad(0<\eta<A).
+\]
+In particular both logarithmic capacities equal
+$M\log(A/\eta)+O(M)$ uniformly in this regime.
+\end{theorem}
+\begin{proof}
+For $\eta\ge A$ force the all-zero transcript by choosing $e_i=-u_i$
+on that branch. If the signal constraint is promised only on admissible
+paths rather than on all formal feedback histories, this argument
+is justified inductively: a previously affordable zero prefix can
+be extended by setting the remaining noise to zero. On that admitted
+extension the cumulative squared signal energy including the current
+signal is at most $A^2$. Cancelling the current signal thus leaves
+the cumulative squared noise at most $A^2\le\eta^2$. The induction
+proceeds to the end. For $\eta<A$, two fixed antipodal signals of
+norm $A$ yield codewords of distance $2A>2\eta$.
+
+For the packing lower bound a maximal strictly $2\eta$-separated
+collection in the signal ball covers it by closed radius-$2\eta$
+balls, giving $J^{\rm ball}_{\rm na}\ge(A/(2\eta))^M$. For the
+upper bound use the same triangular Lebesgue-measure-preservation
+argument as above. Every message's possible transcript set has
+volume $v_M\eta^M$. Every feasible transcript lies in the Euclidean
+ball of radius $A+\eta$, by the triangle inequality and the separate
+pathwise energy bounds. Disjointness therefore gives the upper bound.
+Finally $\log(A/(2\eta))=\log(A/\eta)-\log2$ and
+$\log(1+A/\eta)\le\log(A/\eta)+\log2$ when $\eta<A$.
+\end{proof}
+
+Without Borel measurability one can still apply the earlier
+amplitude-quantization upper bound, since every signal coordinate has
+magnitude at most $A$; the sharper signal-ball volume argument
+explicitly requires measurability. With a finite retained state the
+same additional cap $2^s$ applies.
+
+\paragraph{Exact two-round criterion with message-dependent center ranges.}
+Fix first signals $a_j\in[-A,A]$. For a first output $z$, an active
+message retains noise radius $r_j(z)$ as before, but its allowed
+second-stage center now lies in
+$[-B_j,B_j]$, where $B_j=\sqrt{A^2-a_j^2}$.
+The equal-range span criterion no longer applies.
+For a prescribed ordering $\pi_1,\ldots,\pi_k$ of the active centers,
+there exist strictly separated admissible intervals in that order
+if and only if, for every $1\le i<j\le k$,
+\[
+ -B_{\pi_i}+
+ \sum_{h=i}^{j-1}(r_{\pi_h}+r_{\pi_{h+1}})
+ < B_{\pi_j}.
+\]
+Necessity follows by summing strict consecutive center-gap
+inequalities from the lower endpoint of center $i$ to the upper
+endpoint of center $j$. For sufficiency, choose a common positive
+gap slack $\epsilon$ smaller than the minimum of the displayed
+strict margins divided by $j-i$. Starting at $-B_{\pi_1}$,
+recursively place each center at the maximum of its lower endpoint
+and the preceding center plus the required radius sum plus
+$\epsilon$. Expanding the recursion gives a maximum over all
+earlier lower endpoints plus the intervening enlarged gaps.
+The asserted inequalities ensure every such term is at most the
+current upper endpoint. A single active message is always feasible.
+Thus a two-stage signal-ball scheme exists exactly when some order
+passes this test for every first output; choosing the first feasible
+order in a fixed finite ordering gives a Borel rule. This criterion
+does not imply the previous cube-based four-versus-three numerical
+separation under a total signal-energy budget.

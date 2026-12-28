@@ -1,0 +1,68 @@
+% Author: Zijian Zeng
+% Affiliation: PhD in Computer Science, Institute of Computer Science and Digital Innovation, UCSI University, Kuala Lumpur, 56000, MALAYSIA
+% ORCID: 0000-0002-6038-5155
+% Email: ShawnZengAI@outlook.com
+\section{Synthesis: a finite-horizon resource--fidelity frontier}
+\label{sec:synthesis}
+A memory-saving ratio is not itself a dynamical or bandwidth guarantee. We give an exact regime map in a declared worst-case scalar read-and-rollout model; the distinction between this theorem and an empirical claim about a trained generator is essential.
+
+\subsection{Softmax tail mass, not token count alone}
+Let a distinguished archive value be $v_\star$, with $\|v_i\|\le V$ in a nonzero normed vector space. If query scores are $s_i$, define the effective tail mass
+\[
+ R=\sum_{i\ne\star}\exp(s_i-s_\star),\qquad
+ \widehat v=\frac{v_\star+\sum_{i\ne\star}e^{s_i-s_\star}v_i}{1+R}.
+\]
+\begin{theorem}[Exact robust tail law]\label{thm:tail}
+For fixed scores and any $V>0$,
+\[
+ \sup_{\|v_i\|\le V}\|\widehat v-v_\star\|=\frac{2VR}{1+R}.
+\]
+For a specified gap ceiling $s_\star-s_i\le g$ on $n-1$ distractors, the smallest possible worst-case error is
+\[
+ d_n(g)=\frac{2V(n-1)}{e^g+n-1}.
+\]
+For tolerance $0<d<2V$, robust read fidelity is equivalent to
+$R\le d/(2V-d)$. In the uniform-gap model it is achievable if and only if
+$g\ge \log(n-1)+\log((2V-d)/d)$ for $n>1$.
+\end{theorem}
+\begin{proof}
+Subtract $v_\star$, apply the triangle inequality and choose $v_\star=Vu$ and every distractor $v_i=-Vu$ for a unit vector $u$. The worst-case result is increasing in $R$. The gap ceiling implies $R\ge(n-1)e^{-g}$, and equality is attained by assigning every score exactly $g$ below $s_\star$. This is a score-interface construction, not an assertion that every key dimension and query geometry realizes the scores. The final conditions follow by rearrangement. At $n=1$ the tail is empty and there is no gap requirement.
+\end{proof}
+
+If the added $n'-n$ tokens have exactly zero allowed mass (a hard mask), or $\sum e^{s_i-s_\star}$ remains bounded, length alone imposes no extra difficulty. Conversely, if all $n'-1$ tokens are admitted at the same bounded score range, the best robust error strictly increases with $n'$; preserving a fixed tolerance requires exactly $\log((n'-1)/(n-1))$ additional gap. This is a statement about a worst-case target value, not an inability of a downstream nonlinear decoder to use any other information.
+
+\subsection{An exact combined regime map}
+Fix horizon $H\ge1$, gains $\rho_t\ge0$, and compare reference and perturbed scalar rollouts with the error equation
+\[
+ e_0=0,\qquad e_t=\rho_t e_{t-1}+u_t,\qquad |u_t|\le d_n(g_t)+a_t,
+\]
+where $a_t\ge0$ is any additional cache/commit error budget. Assume these interval inputs can be chosen independently at each step. Let
+\[
+ G_{t,j}=\prod_{i=j+1}^{t}\rho_i,\qquad
+ F_t(n)=\sum_{j=1}^{t}G_{t,j}(d_n(g_j)+a_j).
+\]
+For a storage/read/compute interface declare positive per-token storage cost $w$, reserved storage $U$, storage budget $D$, number $p$ of full passes per decode round, ($p\ge1$) and positive read width $w_r$; use cold dense scans with no words resident between passes. Let $b_{\rm io}>0$ be the HBM bandwidth in those same units per second, $f>0$ the compute rate, and work $n h+h_0$ per decode round with $h,h_0\ge0$. The idealized roofline time is
+\[
+ \tau(n)=\max\{p n w_r/b_{\rm io},(n h+h_0)/f\}.
+\]
+This is a specified ideal overlapped resource model, not a universal measured-latency upper bound.
+\begin{theorem}[Necessary and sufficient typed expansion criterion]\label{thm:rmap}
+For tolerance $E\ge0$, timing limit $\tau_*$ and integer $n\ge1$, the storage, ideal timing and worst-case rollout constraints are satisfied simultaneously if and only if
+\[
+ U+nw\le D,\quad p n w_r\le b_{\rm io}\tau_*,
+ \quad nh+h_0\le f\tau_*,
+ \quad \max_{1\le t\le H}F_t(n)\le E.
+\]
+In particular take uniform gain $\rho$, gap $g$, cache/commit budget $a$, and put $S_H=\sum_{i=0}^{H-1}\rho^i$. The last condition becomes
+$d_n(g)\le E/S_H-a$. If $0<E/S_H-a<2V$, it is precisely
+\[
+ n\le 1+ e^g\frac{E/S_H-a}{2V-E/S_H+a}.
+\]
+The largest feasible integer context is the floor of the minimum of the four resource ceilings, subject to $n\ge1$ (when $h=0$, use the direct constant-work constraint). If $E/S_H-a=0$ only $n=1$ can pass; if negative, none pass; if at least $2V$, the rollout condition is automatic.
+\end{theorem}
+\begin{proof}
+Induction and nonnegative gains give $|e_t|\le F_t$, with equality simultaneously for all $t$ by choosing all $u_t$ at their positive endpoints. This can also be realized by a scalar affine receiver fed a worst-case read with opposite distractor and target values: choose the sign so all errors add. For uniform gain, the finite sum $S_t$ is nondecreasing, so the maximum occurs at $H$. Apply Theorem~\ref{thm:tail} and solve for $n$. The other constraints are literal inequalities in the declared resource model; their intersection is necessary and sufficient. No such sufficiency is asserted for arbitrary kernel scheduling, nonuniform error correlations, or unknown gains.
+\end{proof}
+
+\paragraph{Expansion at a fixed memory budget.}
+Suppose $L$ equal-width full histories cost $nw_0 L$, a shared history costs $nw_0$, and buffered or reserved memory is zero. Reinvesting the entire factor $L$ into $n'=Ln$ preserves storage. In the cold dense scan model with $p=L$ at both lengths it multiplies reads by $L$; even perfect one-pass shared-history fusion can at best make the traffic equal to the original $L n w_0$. The full-pair prefill count grows quadratically for dense causal attention: from $n(n+1)/2$ to $Ln(Ln+1)/2$ per head and layer. Decode's per-token number of pairs grows only linearly in current context length, however. With finite uniform gap $g$, fixed $a,\rho,V$ and $L>1$, the worst-case rollout error in this model strictly increases (for $H\ge1$). It need not increase if receiver gains decrease or admitted tail mass shrinks. Rollout margins, active support and state width, not storage compression alone, determine success. Thus the exact map above has a positive branch and a negative branch, without a claim that all architectures must suffer the latter.
