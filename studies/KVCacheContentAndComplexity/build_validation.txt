@@ -1,0 +1,8 @@
+Study III final build validation
+pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)
+Title:           Content-Coupled KV Memory and the Complexity of Causal Attention
+Author:          Zijian Zeng
+Pages:           33
+File size:       470744 bytes
+Final LaTeX diagnostics (errors, undefined refs, overfull boxes, warnings):
+None.

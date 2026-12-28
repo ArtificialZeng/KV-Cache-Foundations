@@ -1,0 +1,36 @@
+\section{Moment recovery in a marked-free scalar key model}
+The permutation quotient is not always a further collapse. For a positive model with tied key $k(x)=x$ and value $v(x)=x$, the complete exact scalar read is
+\[
+ a_x(q)=\frac{\sum_i x_i e^{qx_i}}{\sum_i e^{qx_i}}=(\log F_x)'(q),
+ \qquad F_x(q)=n^{-1}\sum_i e^{qx_i},\quad F_x(0)=1.
+\]
+All queries in a fixed interval $[-Q,Q]$ have ratio at most $e^{2QV}$ on $[-V,V]^n$. This section gives a sharp moment-conditioning boundary on this model; it does not assert that arbitrary tied key maps are injective.
+
+\begin{theorem}[Finite moment recovery and sharp exponent]
+Let $\mu_x=n^{-1}\sum_i\delta_{x_i}$ and $\mu_y$ be equally weighted size-$n$ atomic measures supported in $[-V,V]$, repetitions allowed, with $V>0$. The derivatives $a_x^{(j)}(0)$ for $0\le j<n$ determine the multiset $x$ exactly. Write $m_j(x)=n^{-1}\sum_i x_i^j$. There is a constant $C(n,V)$ such that
+\[
+ W_1(\mu_x,\mu_y)\le C(n,V)
+ \left(\max_{1\le j\le n}|m_j(x)-m_j(y)|\right)^{1/n}.
+\]
+No exponent strictly greater than $1/n$ holds uniformly on this class. In fact for each $n$ and each fixed $Q>0$, there are distinct multisets converging to the zero multiset for which $W_1$ is of order $t$ but the supremum of the read difference on $[-Q,Q]$ is $O(t^n)$.
+\end{theorem}
+\begin{proof}
+Differentiate $F'=aF$ at zero; the recursion
+\[
+ m_{j+1}=\sum_{i=0}^j\binom ji a^{(i)}(0)m_{j-i},\quad m_0=1
+\]
+recovers the first $n$ power sums. Newton's identities, obtained by comparing coefficients in the logarithmic derivative of $\prod_i(1-x_i z)$ as a formal series, express the elementary symmetric coefficients as polynomials of these sums. Thus the monic polynomial with the multiset of roots is determined. Since the moment vectors lie in a compact box, these coefficient polynomials are uniformly Lipschitz there. Let $\delta$ be the maximum coefficient difference of the monic root polynomials $p$ and $q$; it is at most a constant times the displayed moment error.
+
+For clarity, here is a root matching proof including multiplicities. Every root $z$ of $p_\lambda=(1-\lambda)p+\lambda q$, $0\le\lambda\le1$, has $|z|\le R_0$ for a uniform Cauchy root bound depending only on $n,V$ (the coefficients are bounded by elementary symmetric functions). If $\delta>0$, such a root satisfies
+\[
+ |p(z)|\le\delta\sum_{j=0}^{n-1}R_0^j,
+\]
+so lies at distance at most $r=(\delta\sum_{j=0}^{n-1}R_0^j)^{1/n}$ from a root of $p$. Form the union of open complex discs of radius $2r$ about those roots; all moving roots lie strictly in this union. The number of roots, counting multiplicity, in each connected component is constant in $\lambda$ by continuity of polynomial roots (equivalently the argument principle on contours separating the compact components containing the roots). One can also use a radius arbitrarily close to $2r$ avoiding tangent-circle coincidences. Each component has diameter at most $4nr$. Match the equal counts of initial and final roots in each component. The transport cost of this bijection is at most $4nr$; if $\delta=0$ the polynomials coincide. This proves the inequality.
+
+For sharpness begin with $p_0(z)=\prod_{j=1}^n(z-j)$. Pick a nonzero rational $c$ sufficiently small that $p_0+c$ still has a real root in every interval $(j-1/4,j+1/4)$: the signs of $p_0$ at each pair of endpoints are opposite and nonzero, and persist after the perturbation. The $n$ intervals account for every root. Their root multisets $u,v$ are distinct. They agree in elementary coefficients up to index $n-1$ but not index $n$, so Newton's identities give equal $m_j$ through $n-1$ and a nonzero difference of $m_n$. Scale both by $t>0$ sufficiently small to fit $[-V,V]$. Then $W_1(\mu_{tu},\mu_{tv})=tW_1(\mu_u,\mu_v)>0$, while the maximum moment difference through $n$ is a nonzero constant times $t^n$. This excludes every larger exponent.
+
+Finally the exponential series on a bounded query interval converges uniformly with uniformly bounded remainder after the first $n-1$ equal moments: $F_{tu}-F_{tv}=O(t^n)$ and $F'_{tu}-F'_{tv}=O(t^n)$, uniformly for $|q|\le Q$. The denominators are uniformly bounded away from zero. More precisely for fixed $q\ne0$ it is $(m_n(u)-m_n(v))t^n q^{n-1}/(n-1)!+O_Q(t^{n+1})$, since $F=1+O(t)$ and $F'=O(t)$. Thus the discrepancy has order exactly $t^n$ on any fixed nontrivial interval. For the exact read family a hypothetical inverse Hölder bound with exponent greater than $1/n$ is likewise impossible. The proof does not assert a matching uniform upper inverse exponent from bounded-interval noisy samples alone; the matching upper bound is for moment errors.
+\end{proof}
+
+\paragraph{Operational significance.}
+Distinct ordered arrays with the same multiset are indistinguishable exactly, and even distinct multisets can approach each other in bounded-logit read space at high order. With independent Gaussian read noise and queries in the same fixed interval at every transcript, the adaptive chain rule bounds KL for the pair above by $M O(t^{2n})/(2\sigma^2)$. Hence distinguishing these two archives with a fixed error below $1/2$ needs order $t^{-2n}$ reads (for fixed $n,Q,V,\sigma>0$). This is a lower bound for the specified tied identity-key/read model, not a universal claim about a content encoder which can change its keys.

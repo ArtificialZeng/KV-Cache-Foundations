@@ -1,0 +1,129 @@
+\subsection{Positive depth-variation theorem}\label{sec:depth-positive}
+Depth smoothness is a sufficient condition only when measured on the representations actually shared. BellowsKV (\url{https://arxiv.org/abs/2610.35023}) reports similar neighboring hidden states but different raw keys and values, and uses receiver-specific projections of a shared latent; Stochastic KV Routing (\url{https://arxiv.org/abs/2604.22782}) and xKV are also antecedents for depth sharing. We derive exact deterministic sufficient conditions, not an assertion that arbitrary learned trajectories satisfy them.
+
+Let $X_1,\ldots,X_L$ lie in a Hilbert space (e.g. matrices of old-token keys or values with Frobenius norm). Define
+\[
+ E_X=\sum_{\ell=1}^{L-1}\|X_{\ell+1}-X_\ell\|^2,
+ \qquad \Gamma_X=\sum_{\ell=1}^{L-1}\|X_{\ell+1}-X_\ell\|.
+\]
+Partition the depth path into $k$ contiguous nonempty groups, storing one representative per group. All variation and errors below concern old positions only; recent positions may be exact.
+
+\paragraph{Sharp energy constants.}
+For a group $x_1,\ldots,x_s$, $s\ge2$, set $\bar x=s^{-1}\sum_i x_i$ and $E=\sum_{i<s}\|x_{i+1}-x_i\|^2$. Then
+\[
+ \sum_i\|x_i-\bar x\|^2\le C_s E,\qquad
+ C_s=(2-2\cos(\pi/s))^{-1}.
+\]
+The scalar path Laplacian has eigenvectors $v_i=\cos(j\pi(i-1/2)/s)$, $j=0,\ldots,s-1$, with eigenvalues $2-2\cos(j\pi/s)$: substitute the cosine recurrence with free-end conditions $v_0=v_1,v_{s+1}=v_s$. Expand Hilbert vectors in this orthogonal real basis, remove the constant mode, and use the first nonzero eigenvalue. Equality holds on a scalar first nonzero mode times any fixed unit vector. The centroid also uniquely minimizes the unconstrained squared raw error by the variance identity.
+
+For an endpoint anchor (last-layer reuse), instead
+\[
+ \sum_i\|x_i-x_s\|^2\le A_s E,\qquad
+ A_s=(2-2\cos(\pi/(2s-1)))^{-1}.
+\]
+Indeed subtract $x_s$, put $m=s-1$, and use the scalar form with $v_0=v_1,v_{m+1}=0$. The $m$ eigenvectors $\cos(\theta_j(i-1/2))$, $\theta_j=(2j-1)\pi/(2m+1)$, satisfy the recurrence and both boundary conditions, with distinct eigenvalues $2-2\cos\theta_j$. The first mode attains equality. An interior anchor $x_r$ splits both energy and error into two independent arms; its sharp constant is $(2-2\cos(\pi/(2m+1)))^{-1}$, $m=\max(r-1,s-r)>0$, attained on a longest arm. A singleton has zero error. Thus endpoint anchoring has a factor-four larger asymptotic coefficient than the centroid ($A_s\sim4s^2/\pi^2$, $C_s\sim s^2/\pi^2$). For a fixed grouping, take the largest relevant coefficient $C_*$ (centroid or anchor): summing gives total squared error at most $C_*E_X$. This is sharp over all paths by concentrating variation in a largest group and extending constantly outside it to avoid intergroup energy.
+
+\paragraph{Sharp total-variation constants.}
+Put $G=\sum_{i<s}\|x_{i+1}-x_i\|$. Then
+\[
+ \sum_i\|x_i-\bar x\|^2\le
+ \frac{\lfloor s^2/4\rfloor}{s}G^2,
+ \qquad
+ \sum_i\|x_i-x_r\|^2\le\max(r-1,s-r)G^2.
+\]
+For the first bound, express the centered path as a sum of centered step vectors multiplied by increments. The step cut at $j$ has squared Euclidean norm $j(s-j)/s$; the triangle inequality in the direct sum of Hilbert spaces bounds the total norm by the largest step norm times $G$. One jump at a middle cut attains equality. For an anchor the step-vector norm is the square root of the number of affected points (at most the longest arm length); one jump next to the anchor on the longer arm attains equality.
+
+There exists an adaptive partition into at most $k$ groups of internal movement at most $\Gamma_X/k$. When $\Gamma_X>0$, close a group before the next difference would exceed this budget; charge its accumulated internal differences plus the excluded boundary difference. Every charged amount exceeds $\Gamma_X/k$, and charges are disjoint, so fewer than $k$ cuts occur. Each point is within $\Gamma_X/k$ of the endpoint or centroid of its group. The zero-movement case is immediate; further splitting achieves exactly $k$ groups. This existence result may require the full trajectory and routing metadata, not a free online implementation.
+
+\paragraph{Matching depth trajectories.}
+For $x_\ell=(\ell-1)\Delta$, $\Delta=\Gamma/(L-1)$ and $L>1$, any $k$ representatives have a group containing at least $\lceil L/k\rceil$ points, whose diameter forces maximum error at least $\Delta(\lceil L/k\rceil-1)/2$. An endpoint anchor in a contiguous group has twice that group-diameter error. The exact minimum total squared error for arbitrary $k$ centroids is
+\[
+ \frac{\Delta^2}{12}\min_{s_1+\cdots+s_k=L,\ s_j\ge1}\sum_j s_j(s_j^2-1).
+\]
+Nearest-center assignments on the real line can be contiguous; for a contiguous group the mean minimizes the sum, giving the displayed arithmetic-progression formula. By discrete convexity the minimizing sizes differ by at most one. For contiguous endpoint anchoring the formula is instead $\Delta^2\sum_j s_j(s_j-1)(2s_j-1)/6$, also minimized at balanced sizes. Consequently RMS sharing error is of order $\Gamma/k$ when $L/k$ is large. On this path $E=\Gamma^2/(L-1)$, matching the path energy theorem's rate. These are bounds on common representatives, not unrestricted receiver decoding.
+
+\subsection{Sharp softmax and buffer bounds}\label{sec:depth-softmax}
+Let $p=\operatorname{softmax}u,p'=\operatorname{softmax}u'$ on the same visible positions and $D=\max_i(u'_i-u_i)-\min_i(u'_i-u_i)$. All logarithms here are natural and $\mathrm{TV}=\|p-p'\|_1/2$. Write $h(t)=-t\log t-(1-t)\log(1-t)$, $\sigma(t)=(1+e^{-t})^{-1}$. Then
+\[
+ \mathrm{TV}(p,p')\le\tanh(D/4),\qquad
+ \mathrm{JS}(p,p')\le\log2-h(\sigma(D/2))\le D^2/32. \tag{*}
+\]
+The sharp Hilbert-distance TV inequality is established by Cohen--Fausti (\url{https://arxiv.org/abs/2309.02413}) and used for softmax in SoftRank (\url{https://arxiv.org/abs/2608.28150}, Appendix B). We give the finite derivation, including JS, to fix conventions and constants.
+
+The ratio $p'_i/p_i$ has largest-to-smallest ratio $e^D$. For any convex $f$, at fixed extreme ratios $a,b$, its $f$-divergence is bounded by replacing $f$ with its endpoint secant, using the mean ratio one. The resulting extremal pair is binary with log-odds difference $\log(b/a)=D$; the constant-ratio case is trivial. For TV use $f(r)=|r-1|/2$. Binary TV is $\sigma(x+d)-\sigma(x-d)$, $d=D/2$, maximized at $x=0$ by monotonicity of $\sigma'$ in absolute argument.
+
+For JS use $f(r)=[r\log(2r/(1+r))+\log(2/(1+r))]/2$, convex by differentiation. Define $P=\sigma(x+d), Q=\sigma(x-d), M=(P+Q)/2$ and $J(x)=h(M)-[h(P)+h(Q)]/2$. It is even. Its derivative for $x\ge0$ satisfies
+\[
+ 2J'(x)=(P'+Q')(x-\operatorname{logit}M)+d(P'-Q').
+\]
+Put $t=\tanh(x/2)$, $v=\tanh(d/2)$. Substitution gives $x-\operatorname{logit}M=2\operatorname{artanh}(tv^2)$ and $(Q'-P')/(Q'+P')=2tv/(1+t^2v^2)$. Convexity of $\operatorname{artanh}$ on $[0,1)$ yields
+\[
+ 2\operatorname{artanh}(tv^2)\le2tv\operatorname{artanh}(v)=dtv\le d\frac{2tv}{1+t^2v^2}.
+\]
+Thus $J'(x)\le0$, with maximum $J(0)=\log2-h(\sigma(d))$. Its derivative in $d$ is $d\sigma'(d)\le d/4$, proving the quadratic bound. Both nonquadratic envelopes attain equality on swapped binary logistic distributions, and the quadratic JS coefficient is sharp as $d\downarrow0$.
+
+\paragraph{Old attention mass, not buffer size.}
+Partition positions into old set $O$ and exactly retained recent/current positions. Fix the query, so $\delta_i=u_i'-u_i=0$ off $O$ and $|\delta_i|\le\varepsilon$ on $O$. Put $m=p(O)$, $p_t=\operatorname{softmax}(u+t\delta)$, $0\le t\le1$. When $m>0$,
+\[
+ m_t=p_t(O)=\frac{m\mathbb E_{p(\cdot\mid O)}e^{t\delta_i}}{1-m+m\mathbb E_{p(\cdot\mid O)}e^{t\delta_i}}
+ \le\frac{me^{t\varepsilon}}{1-m+me^{t\varepsilon}}.
+\]
+The same bound holds at endpoints. The log-partition Hessian gives
+\[
+ \mathrm{KL}(p\|p')+\mathrm{KL}(p'\|p)
+ =\int_0^1\mathrm{Var}_{p_t}(\delta)\,dt\le\varepsilon^2\int_0^1m_t\,dt.
+\]
+The classical Jeffreys comparison in our convention is $\mathrm{JS}\le(\mathrm{KL}(p\|p')+\mathrm{KL}(p'\|p))/8$. Pointwise putting $z=(p_i-p'_i)/(p_i+p'_i)$ reduces it to
+$2[(1+z)\log(1+z)+(1-z)\log(1-z)]\le z\log((1+z)/(1-z))$.
+Both vanish at zero and are even; the difference has nonnegative derivative for $z\ge0$ since $2z/(1-z^2)\ge\int_0^z2/(1-t^2)dt$.
+Also $\dot p_{t,i}=p_{t,i}(\delta_i-\mathbb E_{p_t}\delta)$, whose half-$\ell^1$ norm is at most $\varepsilon m_t$. Integrating gives
+\[
+ \mathrm{JS}(p,p')\le\frac{\varepsilon}{8}\log(1-m+me^\varepsilon),
+ \qquad\mathrm{TV}(p,p')\le\log(1-m+me^\varepsilon).
+\]
+At $\varepsilon=0$ interpret as zero, and take the minimum with (*). The resulting JS coefficient $m\varepsilon^2/8$ is asymptotically sharp when old mass is split equally between endpoint tilts $\pm\varepsilon$, with zero tilt elsewhere: the variance at zero is $m\varepsilon^2$ and direct JS expansion gives one eighth of it to leading order.
+
+An exact sharp scalar buffer envelope is also available. For $m=0$ the divergence is zero. Otherwise put $a=e^{-\varepsilon}, b=e^\varepsilon$, $R=\mathbb E_{p(\cdot\mid O)}e^\delta\in[a,b]$, $Z=1-m+mR$, $\lambda=(R-a)/(b-a)$ for $\varepsilon>0$. For convex $f$,
+\[
+ D_f(p'\|p)\le(1-m)f(1/Z)+m[(1-\lambda)f(a/Z)+\lambda f(b/Z)].
+\]
+This follows by the secant bound conditional on old positions; the maximum over $R$ is exact as an envelope over arbitrary masses, realized (or approached at zero-weight categories) with one retained category and two old categories at endpoint tilts. For TV set $Z_a=1-m+ma,Z_b=1-m+mb$. The expression on $[1,Z_b]$ is $(Z-Z_a)(b-Z)/((b-a)Z)$, and on $[Z_a,1]$ it is $(Z_b-Z)(Z-a)/((b-a)Z)$. Their maxima are at the projections of $\sqrt{b Z_a}$ and $\sqrt{aZ_b}$ onto their respective intervals, by differentiation. For JS the scalar maximization gives the exact envelope even without further closed form.
+
+\subsection{Transfer to grouped caches and receiving layers}
+Suppose each layer's old-key and old-value matrices are approximated by group representatives, with recent/current positions exact. Fix queries $\|q_\ell\|\le Q$, logit scale $1/\sqrt d$, original values bounded by $V$, and set $e^K_\ell=\|K_\ell-\widetilde K_\ell\|_F$, $e^V_\ell=\|V_\ell-\widetilde V_\ell\|_F$ (only changed rows contribute). Logit oscillation is at most $\sqrt2\|u'_\ell-u_\ell\|_2\le \sqrt2Qe^K_\ell/\sqrt d$: the difference of two coordinates is an inner product with a vector of norm $\sqrt2$. Consequently
+\[
+ L^{-1}\sum_\ell\mathrm{JS}(p_\ell,p'_\ell)
+ \le\frac{Q^2}{16dL}\sum_\ell(e^K_\ell)^2
+ \le\frac{Q^2 C_*E_K}{16dL}.
+\]
+Adding and subtracting original values weighted by $p'$ gives
+\[
+ \|y'_\ell-y_\ell\|\le
+ 2V\mathrm{TV}(p_\ell,p'_\ell)+\sum_{i\in O}p'_{\ell,i}\|v'_i-v_i\|
+ \le \frac{VQ}{\sqrt{2d}}e^K_\ell+e^V_\ell.
+\]
+The value term is also at most $p'_\ell(O)\max_{i\in O}\|v'_i-v_i\|$ and the mass-sensitive TV bound applies. Minkowski yields the RMS bound
+\[
+ \left(L^{-1}\sum_\ell\|y'_\ell-y_\ell\|^2\right)^{1/2}
+ \le\frac{VQ}{\sqrt{2d}}\sqrt{C_*E_K/L}+\sqrt{C_*E_V/L}.
+\]
+Here $C_*$ is the largest relevant centroid or anchor constant; key and value constants may be distinct. Total-variation grouping gives the analogous substitutions, or a joint Hilbert path of keys and values gives simultaneous adaptive grouping.
+
+For a matching observable trajectory take two old tokens, $d=Q=1$, keys $(x_\ell,-x_\ell)$, fixed query $1$, and fixed values $(V,-V)$. The output is $V\tanh x_\ell$; for $|x_\ell|,|x_g|\le b_0$ its error is at least $V\operatorname{sech}^2(b_0)|x_\ell-x_g|$. TV is half the corresponding difference of $\tanh$ values; Pinsker applied to the midpoint distribution gives $\mathrm{JS}\ge\mathrm{TV}^2/2$, hence $\mathrm{JS}\ge\operatorname{sech}^4(b_0)|x_\ell-x_g|^2/8$. Small amplitudes attain the leading constants of our upper estimates. For equally spaced $x_\ell$ the outputs have spacings at least $V\operatorname{sech}^2(b_0)\Delta$. Even allowing arbitrary representative scalar outputs, the variance identity gives minimum group squared deviation at least $V^2\operatorname{sech}^4(b_0)\Delta^2s(s^2-1)/12$. If two histories are represented by a common binary distribution and fixed values/query, this also gives the JS lower bound via TV. Thus RMS output $\Omega(\Gamma/k)$ and mean JS $\Omega(\Gamma^2/k^2)$ are matching worst-case scaling for $L/k$ large in the common-raw-history interface. This does not bind layer-specific semantically powerful decoders.
+
+If $T$ tokens are retained and the latest $B$ chunks of size $C$ keep all layer KVs, put $R=\min(T,BC)$. With $k$ shared old channels of equal raw width $w$ the persistent scalar count is $w[k(T-R)+LR]$, compared with $wLT$. Hidden-latent adapters must be charged their actual latent width and decoder/materialization compute. Buffer count alone does not bound error: if all logits are bounded by $K_0$, old mass can be as large as $O e^{2K_0}/(Oe^{2K_0}+R')$ for $O$ old and $R'$ exact visible positions, attained at old scores $K_0$ and exact scores $-K_0$. It tends to one as $O/R'\to\infty$; without bounded logits even one old position may dominate a large buffer.
+
+\paragraph{Residual variation and projection mismatch.}
+Write $H_\ell=H_{\ell-1}+\Delta_\ell$ for the old-token hidden matrix and $K_\ell=H_\ell W^K_\ell$ in row convention. A shared projection $W^K$ gives $E_K\le\|W^K\|_{op}^2\sum\|\Delta_\ell\|_F^2$ and $\Gamma_K\le\|W^K\|_{op}\Gamma_H$. With varying projections,
+\[
+ K_\ell-K_r=(H_\ell-H_r)W^K_\ell+H_r(W^K_\ell-W^K_r).
+\]
+The second term can be large for a constant hidden path: a fixed nonzero hidden vector and opposite layer projections suffice. A receiver-specific adapter reading the anchor hidden state uses $\widetilde K_\ell=H_rW^K_\ell$ and removes this term, leaving error at most $\|W^K_\ell\|_{op}\|H_\ell-H_r\|_F$. Values satisfy the same statements. Thus small hidden residual movement is sufficient with bounded appropriate projections, not for arbitrary raw reuse.
+
+\paragraph{End-to-end receiving stability.}
+Suppose exact and perturbed layer maps differ locally by at most $\eta_\ell$ uniformly on the relevant hidden domain, and one receiver map is Lipschitz there with factor $\Lambda_\ell$. Then $e_\ell\le\Lambda_\ell e_{\ell-1}+\eta_\ell$, giving
+\[
+ e_L\le e_0\prod_{i=1}^L\Lambda_i+\sum_{j=1}^L\eta_j\prod_{i=j+1}^L\Lambda_i.
+\]
+For example fixed keys bounded by $K_0$ and values by $V$ give
+$\|\operatorname{Attn}(q)-\operatorname{Attn}(q')\|\le VK_0\|q-q'\|/\sqrt d$ via (*). An explicit residual receiver $h\mapsto h+W_O\operatorname{Attn}(W_Qh)+g(h)$ thus has $\Lambda\le1+\|W_O\| VK_0\|W_Q\|/\sqrt d+\operatorname{Lip}(g)$ when histories are fixed, and local cache error transfers through $\|W_O\|$. Include any current-state dependence of keys/values in the constant. Aligned scalar affine maps attain the product recurrence. A reference trajectory may have zero residual movement while a later map $h\mapsto Ah$ amplifies a small cache perturbation arbitrarily. Hence depth variation along one trajectory does not control Jacobians, rollout stability, or generated-token accuracy, and the local theorem must not be confused with a full long-horizon guarantee.

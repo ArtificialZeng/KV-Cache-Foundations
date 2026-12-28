@@ -1,0 +1,77 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.92in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools,booktabs,graphicx,xcolor,hyperref}
+\hypersetup{pdftitle={Content-Coupled KV Memory and the Complexity of Causal Attention},pdfauthor={Zijian Zeng},colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black}
+\renewcommand{\labelitemi}{$\bullet$}
+\renewcommand{\textbullet}{\ensuremath{\bullet}}
+\setlength{\emergencystretch}{2.5em}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\norm}[1]{\left\lVert#1\right\rVert}
+\title{\textbf{Content-Coupled KV Memory and the Complexity of Causal Attention}\\[5pt]
+\large Study III: exact read, computational, output and depth-sharing boundaries}
+\author{Zijian Zeng\\[4pt]
+\parbox{0.91\linewidth}{\centering\small PhD in Computer Science, Institute of Computer Science and Digital Innovation, UCSI University, Kuala Lumpur, 56000, MALAYSIA}\\[3pt]
+\small ORCID: \href{https://orcid.org/0000-0002-6038-5155}{0000-0002-6038-5155}\\
+\small \href{mailto:ShawnZengAI@outlook.com}{ShawnZengAI@outlook.com}}
+\date{28 December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We close four explicitly identified boundaries of the observable-state theory of KV-cached causal attention. The sharp scalar peak of a centered bounded archive is $(\kappa-1)\lfloor n/2\rfloor/[n+(\kappa-1)\lfloor n/2\rfloor]$ times the value bound. Content dependence can change variance scaling by a factor of order $n$ on isotropic correlated archives but not on independent bounded tokens with fixed local queries. A peak-constrained Gaussian capacity ceiling survives arbitrary adaptive content inspection; the exact adversarial scalar box-noise zero-error capacity is $\log_2\lceil A/\eta\rceil$ bits per read. A separate permutation quotient, with Wasserstein and noisy position-mark stability, identifies what NoPE content reads cannot recover. We give an oracle-free two-way family separation for a specified finite-arithmetic three-layer direct-reuse recurrence and ordinary causal full-layer KV, by transferring the explicit-table autoregressive communication lower bound of Chen--Peng--Wu to identical padded prompts; a two-layer forward reader is proved constructively but is not assigned that lower bound. Reoptimizing values can erase raw attention defects: wide free-probe shared-value approximation is exactly a centered singular-value tail, whereas fixed scalar probes impose a sharp exponential-polynomial alternation barrier. Arbitrary layer grouping is strongly NP-complete even in the wide signed free-probe regime. Finally an actual pre-RMSNorm causal prefix-to-continuation carrier is uniformly bi-Lipschitz and gives constant-error $\Omega(TLr)$ bit requirements, with explicit dyadic implementation. Sharp path-energy, endpoint-anchor, old-attention-mass and receiver-stability estimates give constructive sufficient conditions for approximate depth sharing. Each statement fixes its precision, query, state, and architectural interface; no claim of unrestricted circuit hardness or universal empirical checkpoint failure is made.
+\end{abstract}
+\noindent\textit{Status.} Research manuscript for independent review. Analytical proofs with finite supporting certificates. Not a peer-reviewed result or a claim to historical impact or priority.
+\clearpage
+\tableofcontents
+\clearpage
+\section*{Introduction: a trilogy of typed architectural laws}
+The methodological benchmark is Minsky and Papert's \emph{Perceptrons} \cite{mp}: identify the class before proving an impossibility, distinguish information and computation, and pair structural limits with exact attainable examples. Motivated by the public LastKV description and released code \cite{lastkv}, Study I \cite{studyone} studied observable KV state, fixed-query collective reads, chunk recurrence and sharing. Study II \cite{studytwo} extended this to adaptive value-independent queries, group invariance, threshold order, finite-state tasks, and normalizer-preserving grouped keys. The present work does not rewrite those earlier results.
+
+Four remaining distinctions cannot be collapsed into one universal rank claim. First, global content-coupled scores and posterior-adaptive value-independent queries are different channels. Second, a table given explicitly in a causal input is not a black-box function oracle. Third, matching logits, normalized distributions, and value-weighted output maps are different approximation problems. Fourth, small residual motion does not control projection mismatch or perturbed receiver dynamics. The results below establish exact positive and negative laws on both sides of these distinctions.
+
+\begin{center}\small
+\begin{tabular}{p{.23\linewidth}p{.67\linewidth}}
+\toprule
+\textbf{Boundary} & \textbf{Exact law and its scope}\\\midrule
+Global reading & Centered peak, constrained Gaussian feedback, exact bounded box-noise capacity, independent versus correlated logits, NoPE permutations.\\
+Computational depth & Explicit table communication theorem and same-resource entropy-cut inverse separation. Two-layer forward construction and parallel doubling forbid a generic sequential-depth assertion.\\
+Output factorization & Pooled affine dimension and exact singular tail, fixed-line alternation, norm-constrained geometry, and strong NP-complete allocation.\\
+Reachability and smoothness & Actual normalized causal behavior map with uniform inverse, bit lower bound, sharp depth-sharing path constants and old-weight buffer/receiver stability.\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The sources delimit rather than license novelty: CPW \cite{chenpw} supplies the proven communication theorem; classical pointer chasing \cite{nw,prv,peng,sanford} and precision separation \cite{cpa} are antecedents. The peak Gaussian capacity is classical \cite{smith}. Usami et al. \cite{usami} study fusing normalizers in a sum of attention heads; Haverbeck et al. \cite{haverbeck} analyze compression risk over query distributions, including sparse balancing and sharp retrieval. Our finite free-probe/output, common-state and depth-variation interfaces must not be confused with these. See the primary-source and proof audits accompanying this manuscript.
+
+\input{ch1.tex}
+\input{moment.tex}
+\input{bridge.tex}
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{peak_and_feedback.pdf}
+\caption{Analytic peak and robust information laws. Left: two different archive norms at ratio three. Right: exact scalar box-noise zero-error staircase, with filled endpoints; Gaussian noise is a distinct model.}
+\end{figure}
+\input{ch2.tex}
+\input{ch3.tex}
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{complexity_and_outputs.pdf}
+\caption{Explicit equal-domain segment doubling is not the CPW hard task. Fixed scalar probes can force arbitrarily many shared output atoms even when their affine dimension is one; free probes need only two.}
+\end{figure}
+\input{ch4a.tex}
+\input{ch4b.tex}
+\begin{figure}[!htbp]\centering\includegraphics[width=\linewidth]{depth_sharing.pdf}
+\caption{Sharp depth path coefficients and balanced scalar trajectories. The endpoints and centroids have different constants. This is an analytic worst-case calibration, not data from a trained model.}
+\end{figure}
+
+\section*{Trilogy synthesis and open boundaries}
+An exact reading architecture has a complete state at a cut, a permitted query interface, a noise and precision convention, and a receiving computation. No single scalar KV compression ratio determines all four. The positive laws establish when grouping is lossless in the relaxed finite-probe model and when variation of the actual historical tensors, bounded projections, old attention mass and stable receiver dynamics give rigorous small error. The negative laws demonstrate finite-state and read-information floors, exact no-position permutation blindness, and fixed-query output and allocation obstructions. The causal carrier makes a robust finite-bit lower bound operational under normalization. The oracle-free two-way separation is a theorem for the typed decomposable finite kernel and stated task layouts; it is not a lower bound for arbitrary floating-point accumulation, ordinary fixed-tokenizer language modeling, or all conventional two-layer/full-width Transformers.
+
+Several genuinely distinct problems remain open here: exact joint Euclidean adversarial feedback capacity, inverse multiset recovery from bounded noisy reads for arbitrary tied key maps, compact two-layer unconditional reverse separation on general explicit tables, general bounded-width joint output approximation with fixed queries, and sharp stable end-to-end perturbation estimates on trained trajectories. Proving the general versions would require additional mathematics, not merely a stronger wording. The trilogy is a set of training-independent mathematical interfaces, not a certification of Perceptrons-level historical significance.
+
+\input{references.tex}
+\end{document}

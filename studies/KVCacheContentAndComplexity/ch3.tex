@@ -1,0 +1,349 @@
+\section{Output-space compression with replacement values}\label{sec:output}
+
+We distinguish observing distributions/normalizers from observing their
+value-weighted outputs. Arbitrary replacement values can hide any logit
+discrepancy. Two opposing positive two-token distributions can approach
+disjoint point masses (JS tends to $\log2$), while two equal value rows
+make their outputs identical. More generally constant outputs are realized
+by a one-atom cache even if the original positive attention matrix has
+arbitrarily high raw or centered log rank. No JS lower bound alone is an
+output lower bound.
+
+Use $F(q)=\sum_{j=1}^n p_j(q)v_j$, where
+$p_j(q)=m_j e^{q\cdot k_j}/\sum_h m_h e^{q\cdot k_h}$ and $m_j>0$
+are fixed. Each probe retains its own normalizer. The cache is
+query-independent. We count atoms $n$ and query/key width $d$ separately,
+with arbitrary signed real replacement values unless a stated
+norm/simplex constraint is imposed. Shared raw values and no
+layer-specific output adapter is one interface; layer-specific value
+decoders another. Free finite probes $q_{li}$ and supplied fixed query
+coordinates are likewise distinct.
+
+\subsection{Exact free-probe affine phase and spectral-tail optimum}
+For target output rows $y_i$ (pool all layers using a common raw value
+cache), let $r=\dim\operatorname{aff}\{y_i\}$. Any $n$-atom representation
+has $r\le n-1$, because every output lies in the convex hull of the values.
+Conversely $n=r+1$ atoms and width $d=r$ suffice with free finite probes.
+Choose affine coordinates $x_i\in\mathbb R^r$ for the rows and $b>0$ so
+large that $x_{ih}>-b$ and $\sum_h x_{ih}<b$ for all rows. The simplex
+with vertices $v_0=-b\mathbf1$, $v_j=v_0+b(r+1)e_j$ has these points in
+its strict interior: barycentric weights
+$a_{ij}=(x_{ij}+b)/(b(r+1))$ for $1\le j\le r$ and
+$a_{i0}=1-\sum_j a_{ij}$ are strictly positive. Transport vertices back
+into original affine space. Set keys $k_0=0,k_j=e_j$, unit masses, and
+free query $q_i=(\log(a_{i1}/a_{i0}),\ldots,\log(a_{ir}/a_{i0}))$.
+This realizes the exact weights; $r=0$ is the single constant value.
+Extra atoms can duplicate a vertex, choosing their masses to sum to the
+original mass. Thus minimum atoms is exactly $r+1$ whenever width at
+least $r$; width $r$ is sufficient but not generally necessary.
+
+Let $Y$ denote the stacked output matrix,
+$H_m=I-\mathbf1\mathbf1^T/m$ for $m$ probes. With at most $n$ atoms and
+width $d\ge n-1$, the exact minimum squared output Frobenius error is
+\[
+\sum_{j>n-1}\sigma_j(H_mY)^2 .
+\]
+Any candidate lives in an affine space of dimension at most $n-1$.
+Translation of a linear space to pass through the row mean minimizes
+squared perpendicular distances (expand the centered sum; mixed terms
+vanish). Projection onto the span of leading right singular vectors
+yields the smallest error by the variational trace principle. The finite
+projected points admit the strict simplex realization just proved,
+attaining this minimum. The theorem uses unconstrained signed values
+and freely chosen probes; it is not a nonnegative matrix-factorization
+problem nor valid as a sufficiency theorem for fixed queries.
+
+\paragraph{Shared versus separate.}
+With independent layer values and a common freely chosen key table, at
+width at least $n-1$ one can use the same keys $0,e_1,\ldots,e_{n-1}$
+for every layer: use positive barycentric weights, splitting the weight
+of a duplicated value if fewer vertices suffice. Hence minimum $n$
+in the wide regime is $1+\max_l\dim\operatorname{aff}\{y_{li}\}$
+instead of $1+\dim\operatorname{aff}\bigcup_l\{y_{li}\}$ when values
+are shared. Concrete nonconstant example: $L$ layers each have targets
+$0,e_l\in\mathbb R^L$. Common scalar keys 0,1 and separate values
+$-e_l,2e_l$ give the two outputs with queries $\log(1/2)$ and $\log2$.
+Shared raw values require at least $L+1$ atoms by affine dimension.
+Even width one with free probes suffices at $L+1$ atoms by the interpolation
+theorem below applied to the $L+1$ distinct outputs. Thus common keys do
+not justify common values: the latter can have an arbitrarily large atom
+penalty even with nonconstant outputs.
+
+\paragraph{Grouping complexity.}
+For at most $k$ groups of layers, each with its own $n$-atom raw value
+cache and free queries of width $d\ge n-1$, exact feasibility is
+equivalent to partitioning into groups whose pooled affine dimensions
+are at most $n-1$. This signed-value grouping decision is strongly
+NP-complete (in contrast to the single-group wide problem).
+Reduce the strongly NP-complete 3-PARTITION problem (Garey--Johnson,
+\emph{Computers and Intractability}, problem SP15): $3k$ integers
+$a_i$ with $B/4<a_i<B/2$, $\sum_i a_i=kB$, seek triples of sum $B$.
+Give layer $i$ targets 0 and the $a_i$ standard basis vectors of its
+own disjoint block in $\mathbb R^{kB}$. A pooled group then has affine
+dimension exactly the sum of its block sizes. Set $n=B+1,d=B$.
+Any feasible partition into at most $k$ groups must have exactly $k$
+groups of size sum $B$ because total sum equals $kB$. The strict
+bounds imply each group has exactly three layers, giving a
+3-partition. Conversely each 3-partition is realizable by the simplex
+construction. The displayed rational matrices have polynomial size on
+the strongly hard instances with polynomially bounded $B$. Membership
+in NP follows by certifying the partition and computing rational
+centered ranks, with no need to encode irrational logarithmic queries
+as certificates. This is not a hardness theorem for the unrestricted
+single-group wide problem or for every kind of layer-adapter model.
+
+\subsection{Fixed query coordinates: sharp alternation obstruction}
+For scalar query $t$ and arbitrary real scalar replacement keys,
+positive masses and scalar values, a readout with $n$ atoms has
+positive denominator. Unless identically zero, its numerator is a
+real exponential polynomial with at most $n$ distinct exponents
+(merge equal keys and discard zero coefficients). Such a sum of $h$
+terms has at most $h-1$ distinct real zeros: divide by its smallest
+exponential, differentiate, apply Rolle between successive zeros,
+and induct on $h$ (base: nonzero constant; differentiation leaves
+$h-1$ terms with nonzero coefficients). The proof also applies to
+$F(t)-c$ by substituting $v_j-c$.
+
+\paragraph{Sharp theorem.}
+At $M$ ordered distinct fixed scalar probes $t_i$, take targets
+$(-1)^i$. For $n<M$, best uniform output error is exactly one.
+An error strictly below one forces alternating signs of the numerator,
+hence at least $M-1$ distinct zeros by the intermediate value theorem,
+contradicting $n-1$. Constant zero attains error one.
+For squared error there is also the lower bound
+$\lceil(M-n)/2\rceil$: fill signs at zero sampled values with signs
+of neighboring nonzero blocks (if all zero the assertion is immediate),
+without increasing the number of sign changes among nonzero samples,
+which is at most $n-1$. Changing one sign changes at most two adjacent
+transition indicators. Since target has $M-1$ transitions, at least
+$\lceil(M-n)/2\rceil$ mismatches are required. Each mismatch implies
+squared error at least one (including a zero). This is a lower bound,
+not an assertion that summed squared error attains it.
+
+Conversely $M$ atoms suffice exactly for arbitrary finite vector
+targets at these probes, with width one. Choose keys
+$j=0,\ldots,M-1$, masses one, $z_i=e^{t_i}$. Solve Vandermonde systems
+$\sum_j z_i^j v_j=y_i\sum_j z_i^j$, coordinatewise; determinant
+$\prod_{i<h}(z_h-z_i)\ne0$. No value norm bound is asserted. For
+arbitrary distinct fixed vector queries choose a projection separating
+them (avoid finitely many proper hyperplanes), and use keys along that
+projection. Repeated identical probes with conflicting targets cannot
+be matched by any number of shared raw atoms.
+
+Thus two interleaved layers with constant outputs $+1,-1$ need only
+one atom each separately but $M$ pooled atoms for exactness and uniform
+tolerance strictly below one. Nonconstant variant: split $M=2k$ ordered
+probes into adjacent pairs, each pair a separate layer containing one +
+and one - target; each separate pair has a two-atom width-one exact
+model by interpolation, pooled model needs $2k$ atoms. This is
+fixed-query output geometry, not fusion of several outputs at the same
+query into their sum. Affine rank alone is blind: the targets have
+affine dimension one while fixed-query necessary atom count is arbitrary.
+
+\subsection{Nonnegative stochastic readouts: exact phase and closure hardness}
+A distinct interface constrains each value row to a probability
+simplex, with target rows $Y$ stochastic. With unit masses, exact
+finite realization is equivalent to a factorization $Y=PV$ such that
+$P>0$ is row stochastic, $V\ge0$ is row stochastic, and
+$\operatorname{rank}[(\log P)H_n]\le d$, where $H_n$ projects away row
+constants. Necessity follows from softmax log-ratio rank; sufficiency
+from rank factorization of centered log probabilities into free queries
+and shared keys. A free mass bias is not needed for sufficiency; if
+allowed without counting a width, replace the rank condition by the
+minimum rank after subtracting a row-independent log-mass vector.
+At $d\ge n-1$ the condition is automatic. Strict positive mixing
+matters: $Y=I_2$ cannot be attained by any finite positive $P$ and
+stochastic $V$, because achieving support at just one column forces
+every value row to be supported at that same column, contradictory
+for the other target.
+
+Nevertheless at $d\ge n-1$, infimum of output Frobenius loss is zero
+iff ordinary nonnegative rank $\operatorname{rank}_+(Y)\le n$.
+For sufficiency normalize any nonnegative factorization: scale every
+nonzero row of its second factor to sum one, absorbing the scale into
+first factor; then first-factor row sums are one since target is
+stochastic. Discard useless zero rows and pad to $n$ atoms if needed
+(e.g. duplicate a value with zero initial weight). Mix every first-factor
+row with an $\varepsilon$ fraction of uniform distribution, making it
+strictly positive and changing output by $o(1)$. Log-ratio queries
+realize it. Conversely stochastic factor matrices belong to compact
+products of simplices; along any sequence of losses tending to zero,
+pass to a convergent subsequence of both factors (allow first factor
+boundary). Its limit is a nonnegative factorization. Thus deciding
+zero infimum is NP-hard with variable $n$, by Vavasis
+(\url{https://arxiv.org/abs/0708.4149}, SIAM J. Optim. 20 (2009),
+1364--1377; nonnegative rank hardness): row-normalize rational
+nonnegative input and discard zero rows, preserving nonnegative rank.
+This is a reduction for constrained stochastic replacement values
+and a zero-infimum decision, not NP-hardness of finite strict-positive
+exact realization or a uniform approximation-gap hardness result.
+
+\subsection{Quantitative geometry of bounded values and queries}
+Let $D_v=\max_{i,j}\|v_i-v_j\|$, $D_k=\max_{i,j}\|k_i-k_j\|$.
+For unit directions $u$ in output space and $h$ in query space,
+$u^T D F(q) h=\operatorname{Cov}_{p(q)}(u\cdot v,h\cdot k)$.
+Cauchy--Schwarz and variance bound by one quarter of squared range
+give $\|DF(q)\|\le D_vD_k/4=:L_0$. In particular $L_0\le VK$
+if $\|v_i\|\le V$ and $\|k_i\|\le K$. This is independent of masses.
+
+There is a sharper global modulus:
+\[
+ \|F(q')-F(q)\|\le D_v\tanh(D_k\|q'-q\|/4).
+\]
+Indeed let $a\le p_j(q')/p_j(q)\le b$ be extreme likelihood ratios.
+Their mean under $p(q)$ is one, and $b/a\le
+\exp(D_k\|q'-q\|)$. For any ratio random variable in $[a,b]$
+with mean one, the secant bound on its absolute deviation gives
+total variation at most $(1-a)(b-1)/(b-a)$ (the equal case is zero).
+Writing $b=ua$ and maximizing over $a\in[1/u,1]$ gives
+$(\sqrt u-1)/(\sqrt u+1)$, attained at $a=1/\sqrt u$.
+This follows from $1/a+ua\ge2\sqrt u$.
+Coupling the two probability distributions so their unmatched mass
+is total variation bounds output difference by $D_v$ times it.
+For opposite target values $\pm Vu$ with fixed scalar queries
+$\pm R$, bounded key norm $K$, value norm $V$, arbitrary masses and
+at least two allowed atoms, the optimal maximum error is exactly
+$V(1-\tanh(RK))$. The modulus and triangle inequality give necessity;
+keys $\pm K$, values $\pm Vu$ and equal masses give output
+$\pm V\tanh(RK)u$, attaining it. This example is not merely a local
+Lipschitz estimate.
+
+Consequently if $M$ target outputs are $\delta$-separated and
+approximated to error $\varepsilon<\delta/2$ by queries in the
+radius-$R$ ball in $\mathbb R^d$, then
+\[
+ M\le\left(1+\frac{2RL_0}{\delta-2\varepsilon}\right)^d.
+\]
+For $L_0>0$ their queries must have mutual distance at least
+$(\delta-2\varepsilon)/L_0$; disjoint half-radius balls fit in a
+ball enlarged by that radius. For $L_0=0$ only one such target is possible.
+If an entire $r$-dimensional affine ball of radius $a$ is within
+$\varepsilon$ of the readout image of this query ball, cover the query
+ball by an $\varepsilon/L_0$-net of at most
+$(1+2RL_0/\varepsilon)^d$ points by the same volume packing argument.
+Their images produce a $2\varepsilon$-cover of the target ball.
+Orthogonal projection to its affine space and volume comparison yield
+\[
+ (a/(2\varepsilon))^r\le
+ (1+2RL_0/\varepsilon)^d .
+\]
+These are norm-dependent manifold restrictions, not a dimension theorem
+for arbitrary unrelated finite probe coordinates.
+
+There is a separate scale-free one-dimensional restriction with
+bounded values: if all queries lie on a scalar line, even unbounded,
+then the entire output curve has length at most $2nV$.
+Indeed writing query as $t$, $p_j'=p_j(k_j-\bar k)$,
+$\bar k'=\operatorname{Var}_p(k)\ge0$. Thus each probability is
+unimodal (possibly monotone or constant), and its total variation
+over the line is at most two. Therefore
+$\int\|F'(t)\|dt\le\sum_j\|v_j\|\int|p_j'|\le2nV$.
+For $M$ separated target outputs approximated within
+$\varepsilon<\delta/2$, order their distinct scalar query positions;
+consecutive image distances are at least $\delta-2\varepsilon$,
+so $(M-1)(\delta-2\varepsilon)\le2nV$.
+An $r$-ball of radius $a$ within $\varepsilon$ of the curve satisfies
+$(a/(2\varepsilon))^r\le1+\lceil2nV/\varepsilon\rceil$, by
+covering the curve at arclength increments at most $\varepsilon$,
+then projecting and comparing ball volumes as before. Thus a genuine
+atom/width/precision tradeoff persists even without a key-norm bound.
+
+Without query/key norm restrictions no universal finite-probe
+width lower follows from output dimension alone. Moreover even under
+a value norm restriction with strict slack, $M$ atoms and width one
+with positive masses suffice exactly for $M$ distinct scalar probes.
+Let $k_j=2At_j$, $m_j=e^{-At_j^2}$. At query $t_i$ the relative
+score against atom $i$ is $-A(t_i-t_j)^2$. The attention matrix
+$P_A$ tends to identity as $A\to\infty$. For sufficiently large $A$
+it is invertible and $V_A=P_A^{-1}Y\to Y$, so if every target row has
+norm strictly below a prescribed bound, the value rows satisfy the
+same bound for large $A$. This construction also has a bias-free
+width-two realization with $q_i=(t_i,1)$ and
+$k_j=(2At_j,-At_j^2)$ and unit masses. It does not respect fixed key
+norm, and no exact recovery is asserted at a tight value boundary:
+a strict positive combination of vectors in a Euclidean ball can
+attain a boundary point only when all vectors equal that point, by
+strict convexity. Distinct boundary outputs are therefore impossible
+with positive weights and values constrained to that ball.
+For a genuine open $r$-dimensional output ball and finite fixed model
+with $d<r$, exact surjectivity is impossible even with unbounded
+queries: the smooth Lipschitz map on countably many compact query
+balls has image of zero $r$-dimensional measure by the covering
+estimate. Approximation is a different question.
+
+\subsection{Shared latent adapters and observation subspaces}
+Suppose $P_l\in\mathbb R^{m_l\times n}$ are fixed positive stochastic
+probe matrices, $Y_l$ target outputs. With a common raw value matrix
+$V$, exact feasibility is
+$\operatorname{col}Y\subseteq\operatorname{col}P$ for vertically
+stacked $Y,P$ (identical output dimension), and the least squared loss
+is $\|(I-PP^\dagger)Y\|_F^2$. Separate raw values give sum of analogous
+layer-specific projection residuals. This identity is ordinary
+least squares; it does not apply once attention matrices are
+also changed.
+
+For a common latent token matrix $F\in\mathbb R^{n\times s}$ and
+layer-specific linear value adapters $W_l$, require
+$P_l F W_l=Y_l$. Exact feasibility is that there exist a subspace
+$S\subseteq\mathbb R^n$ of dimension at most $s$ such that
+$\operatorname{col}Y_l\subseteq P_l S$ for every layer. Equivalently
+there exist lifts $X_l$ with $P_l X_l=Y_l$ whose horizontally
+concatenated matrix has rank at most $s$. Necessity follows with
+$X_l=FW_l$, sufficiency by choosing a joint column basis $F$ and
+solving decoder equations. If some target output is outside
+$\operatorname{col}P_l$, no exact realization; if every $P_l$ is
+injective on its column domain $\mathbb R^n$, feasible lifts are
+unique and the joint lift rank criterion becomes explicit.
+
+More quantitatively in the full-column-rank case put
+$X_l=P_l^\dagger Y_l$, residual $E_l=(I-P_lP_l^\dagger)Y_l$,
+$X=[X_1\ \cdots\ X_L]$, and let $\alpha$ be the minimum of the
+smallest singular values and $\beta$ the maximum largest singular
+value of $P_l$. Orthogonality gives exactly
+\[
+ \|Y_l-P_l Z_l\|_F^2=\|E_l\|_F^2+\|P_l(X_l-Z_l)\|_F^2 .
+\]
+All latent realizations are precisely joint matrices $Z$ with rank
+at most $s$. Hence optimal total squared loss lies between
+$\sum_l\|E_l\|_F^2+\alpha^2\sum_{j>s}\sigma_j(X)^2$ and
+$\sum_l\|E_l\|_F^2+\beta^2\sum_{j>s}\sigma_j(X)^2$.
+The lower is by singular-value inequality and rank minimization; the
+upper by truncated SVD of $X$ and independent adapter slices.
+Bounds can collapse to equality for common scaled-isometric
+observation maps. Without full column rank the lift minimum, not a
+single arbitrary lift rank, is the correct criterion: for instance
+$P=(1/2,1/2)$ maps both $(1,1)^T$ and $(2,0)^T$ to 1.
+Two layers with target 1 can use common rank-one lift even if
+chosen raw lifts have rank two.
+
+If attention probes are free as well, ordinary linear adapters
+require $s\ge\max_l\operatorname{rank}(Y_l)$. This is sufficient
+in the regime $n\ge s+1$, query width $d\ge s$: factor each
+$Y_l=X_lW_l$ through $\mathbb R^s$, enclose the union of all finite
+latent rows $X_l$ in one strict simplex of that space, and use its
+vertices as the common latent token matrix with the shared
+log-barycentric keys. For affine adapters the same argument replaces
+rank by affine dimension (center each layer). Therefore a lower bound
+based on pooled raw output affine rank need not survive layer-specific
+adapters. None of these results silently requires preserving each
+teacher's attention probabilities.
+
+\paragraph{Literature boundary.}
+Usami et al. (\url{https://arxiv.org/html/2611.02943v1}, Secs. II--V)
+prove exponential explicit-atom requirements for fusing independently
+normalized outputs into one denominator, including arbitrary replacement
+keys, scalar values and positive masses. They explicitly distinguish
+the shared-KV interface retaining multiple normalizers, and also use
+the classical finite-query affine-rank obstruction. The affine
+obstruction here is not claimed novel; the sharp finite free-probe
+construction, constrained grouping decision, fixed-line alternation laws,
+and conditions on adapters/metric geometry distinguish the interfaces.
+Haverbeck et al. (\url{https://arxiv.org/html/2607.01520v2},
+Secs. 3--4, Proposition 4.2 and Theorems 4.3,4.5) formulate
+query-distribution minimax risk using sparse reweightings and response
+profile covariance. Their risk and counted resource are not the
+same as the shared-output geometry here. The NMF hardness used above
+is classical; we claim only its explicit closure reduction. No
+result asserts universality of arbitrary trained Transformer
+checkpoints or a rank-only characterization of output error
+under unrestricted changing attention maps.

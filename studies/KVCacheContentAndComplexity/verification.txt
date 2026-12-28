@@ -1,0 +1,8 @@
+I: content peaks, variance and symmetry: 63,378 exact supporting assertions PASS
+I: moment recovery and collision order: 11,935 exact supporting assertions PASS
+I: joint bit/read and adversarial feedback: 423,416 exact supporting assertions PASS
+II: finite-precision table composition and matched cuts: 70,417 exact supporting assertions PASS
+III: output-space factorization, geometry and grouping: 22,432 exact supporting assertions PASS
+IV-A: normalized operational carrier: 46,488 exact supporting assertions PASS
+IV-B: depth energy, buffer and stability: 190,002 exact supporting assertions PASS
+TOTAL: 828,068 exact supporting assertions PASS

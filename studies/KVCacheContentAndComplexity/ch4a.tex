@@ -1,0 +1,318 @@
+\section{A uniformly conditioned, reachable multi-layer retrieval carrier}
+\label{sec:uniform-carrier}
+
+Study II, IV-A (\url{https://github.com/ArtificialZeng/KV-Cache-Foundations/blob/main/studies/KVCacheUniversal/ch4a.tex})
+used a Vandermonde inverse to distinguish continuous prefixes. Its
+inverse norm need not be uniform in prefix length; exact
+identifiability therefore did not imply a constant-error bit lower bound.
+Another elementary obstruction is that zero attention output weights
+make arbitrarily large raw cache rank behaviorally invisible.
+We now remove these two defects on a concrete pre-RMSNorm transformer,
+without assuming independently prescribed unreachable layer caches.
+
+\paragraph{Architecture and carrier.}
+Fix $T,L,r\ge1$. The residual width is
+$D=2Lr+3(T+1)$ and the prefix parameter is
+$X=(x_{t,\ell,b})\in[-1,1]^{T Lr}$. At each prefix position $t$,
+the embedding consists of the $L$ disjoint $r$-dimensional data blocks
+$x_{t,\ell}$, a companion coordinate $\sqrt{1-x_{t,\ell,b}^2}$
+for every data coordinate, and three control blocks $k,q_1,q_2$ of
+dimension $T+1$ indexed by $0,\ldots,T$.
+Set $(k,q_1,q_2)=(e_t,0,0)$ at position $t$.
+All prefix embeddings have squared norm $Lr+1$. These are continuous
+soft inputs; on the binary subcube $x=\pm1$ the companions are
+identically zero, so the same witness is a finite alphabet witness
+when that alphabet can represent the data vectors.
+
+Use $L$ causal residual blocks, each with pre-RMSNorm
+$N(h)=h/\sqrt{1+\|h\|_2^2/D}$ (unit gain, epsilon one)
+and two attention heads with a common key and value projection.
+The head dimension $h_0$ may be any integer at least
+$\max\{T+1,r\}$; pad coordinates with zeros. If equal-size standard
+heads require $2h_0=D$, enlarge width by zero padding and use the
+actual width in normalization. The proof below is unchanged.
+The FFN output is zero. Let
+\[
+ s_p=\sqrt{1+(Lr+1)/D},\qquad
+ a=20\lceil\log_2(16T)\rceil,\qquad
+ e_T=\frac{T}{(16T)^4}.
+\]
+After normalization the common K projection selects $k$ and
+multiplies by $s_p$, and the common V projection in layer $\ell$
+selects its data block and multiplies by $s_p$.
+The two Q projections select $q_1,q_2$ respectively and multiply by
+$a\sqrt{h_0}$. Dot products are divided by $\sqrt{h_0}$ as usual.
+The attention output adds the difference between the two head
+outputs into data block $\ell$ only.
+Control, companion and other data blocks are not modified.
+There is no terminal normalization; the output readout is the
+concatenation of data blocks, which we call logits (an extra constant
+zero logit can be appended). A final mandatory normalization would
+be a separate architectural hypothesis.
+
+Every prefix query is zero in both heads. Their key, value and
+attention probabilities are identical on that prefix position,
+hence the difference is exactly zero. Induction over layers shows
+each prefix residual remains its embedding. The actual layer
+$\ell$ cache is therefore $(e_t,x_{t,\ell})_{t=1}^T$, not an
+abstract assignment of independent KV tensors. The deepest-only
+projection retains exactly the deepest data block and loses all
+shallower independent blocks. We do not claim that these artificial
+prefixes describe the distribution of a trained language model.
+
+\paragraph{One-token probes.}
+For each $i=1,\ldots,T$, independently start from the same prefix
+and append one token having all data and companion coordinates zero,
+and controls $(k,q_1,q_2)=(e_0,e_i,e_0)$.
+Let $y_{i,\ell}$ be data block $\ell$ after the probe forward pass.
+This block is untouched before and after its own layer, so its
+current value is zero in both heads. At layer $\ell$ put
+\[
+ v_{i,\ell}=1+D^{-1}\left(3+\sum_{m<\ell}\|y_{i,m}\|_2^2\right).
+\]
+The output is the difference between two convex combinations of
+prefix values in $[-1,1]^r$ and the current zero, so
+$\|y_{i,\ell}\|_\infty\le2$ and $1\le v_{i,\ell}\le5$.
+The first head has exactly one nonzero score, the target old position
+$i$, equal to $a/\sqrt v$. The second has exactly one nonzero score,
+at the current position, equal to $a s_p/v$. Their remaining scores
+are precisely zero by orthogonality. Both preferred scores are
+at least $a/5$. A softmax on $T+1$ positions with one score
+$m\ge a/5$ and all others zero has total nonpreferred mass
+$T/(e^m+T)\le e_T$, since $e\ge2$.
+Write $A_i(v)$ for the difference of these two probability rows
+restricted to the $T$ old positions. Then
+\begin{equation}
+ y_{i,\ell}=\sum_{t=1}^T A_i(v_{i,\ell})_t x_{t,\ell},
+ \qquad \|A_i(v)-e_i^\top\|_1\le3e_T .
+ \label{eq:carrier-rows}
+\end{equation}
+Indeed the first row differs from the target unit vector by at
+most twice its nonpreferred mass and the second restricted row
+has mass at most its nonpreferred mass.
+
+\paragraph{Uniform continuous conditioning.}
+\textbf{Theorem IV.1 (well-conditioned reachable carrier).}
+For the architecture just constructed, let $Y(X)=(y_{i,\ell,b})$
+be the array of independent probe logits. For every $T,L,r$ and all
+$X,X'\in[-1,1]^{TLr}$,
+\[
+ \frac12\|X-X'\|_\infty
+ \le \|Y(X)-Y(X')\|_\infty
+ \le 2\|X-X'\|_\infty .
+\]
+The constants are uniform in length, width and depth, for this
+family with its specified growing query scale.
+
+\emph{Proof.}
+For the full $(T+1)$-entry probability row $p(m)$ with one preferred
+score $m$ and zero others, differentiation gives
+$\|p'(m)\|_1=2p_*(1-p_*)\le2e_T$ whenever $m\ge a/5$.
+The derivatives of $a/\sqrt v$ and $as_p/v$ in $v\in[1,5]$
+have absolute values at most $a/2$ and $a\sqrt2$ respectively.
+Since $1/2+\sqrt2<2$, restriction to old positions yields
+\[
+ \|A_i(v)-A_i(v')\|_1\le 4ae_T|v-v'|.
+\]
+Set $\Delta=\|Y(X)-Y(X')\|_\infty$, $d=\|X-X'\|_\infty$.
+By the bound of two on each output coordinate,
+\[
+ |v_{i,\ell}(X)-v_{i,\ell}(X')|
+ \le 4D^{-1}(\ell-1)r\Delta\le4\Delta.
+\]
+For a fixed layer, let $A$ be the $T\times T$ matrix of its rows
+evaluated at $X$. Equation \eqref{eq:carrier-rows} implies
+$\|A-I\|_{\infty\to\infty}\le3e_T$.
+The entire output array already contains every earlier block
+entering $v$; no repeated inversion over depth is needed.
+Subtract the two equations for $Y$ and use
+$\|X'\|_\infty\le1$ to obtain
+\[
+ (1-3e_T)d\le \Delta+16ae_T\Delta,
+ \qquad
+ \Delta\le(1+3e_T)d+16ae_T\Delta.
+\]
+Here $a\le80T$, because $\lceil\log_2 T\rceil\le T-1$,
+and hence $16ae_T\le5/256$ and $e_T\le1/65536$.
+These inequalities give the two stated constants
+(with room to spare). $\square$
+
+For a given set of observed exact logits the inverse can also be
+computed explicitly by forming each $v$ from earlier output blocks,
+forming the corresponding $A$, then solving one linear system per
+layer. Each $A$ has inverse operator norm at most
+$(1-3e_T)^{-1}$ by the Neumann series in the infinity norm.
+The cross-layer sensitivity is controlled by the preceding proof,
+not by multiplication of these inverse norms.
+
+\paragraph{Constant-error storage lower bounds.}
+The complete retained prefix-dependent state must include every
+auxiliary register, stored prefix, side-channel, or retained last
+residual that the decoder can access. Model weights, known probe
+index and fresh independent randomness are not prefix information.
+Assume each probe starts from the same retained state; arbitrary
+recomputation from that state is allowed. External replay of the
+original prefix is a different interface, not compression under
+this assumption.
+
+For deterministic $B$-bit states, if two inputs share a state, the
+reconstructed array of all probe logits is identical. Consequently
+uniform error $\varepsilon$ in maximum coordinate norm over all
+probes requires distinct states whenever
+$\|Y(X)-Y(X')\|_\infty>2\varepsilon$.
+Choose $J\ge2$ equally spaced values per input coordinate in
+$[-1,1]$. Theorem IV.1 gives separation at least $1/(J-1)$.
+Thus
+\[
+ B\ge TLr\log_2 J
+ \quad\text{for}\quad \varepsilon<\frac1{2(J-1)}.
+\]
+In particular, $B\ge TLr$ for any fixed $\varepsilon<1/2$ on the
+binary cube. More directly, \eqref{eq:carrier-rows} gives
+$\|Y(X)-X\|_\infty\le3e_T$, so for binary input signs this also
+holds for every $\varepsilon<1-3e_T$.
+For continuous-state encoders of dimension $s<TLr$, Borsuk--Ulam
+on the boundary of the inscribed Euclidean unit ball only gives
+an infinity-distance lower bound of order $(TLr)^{-1/2}$.
+Instead apply Borsuk--Ulam to the unit sphere of the infinity norm,
+homeomorphic to the Euclidean sphere by radial projection:
+antipodal cube-boundary points differ in infinity norm by two.
+Theorem IV.1 then gives a uniform deterministic worst-case error
+at least $1/2$ for every continuous encoder into $\mathbb R^s$ and
+any decoder. This assertion does not apply to discontinuous
+infinite-precision encodings.
+
+\paragraph{Randomized, per-bit guarantees.}
+Let $n=TLr$ and $X$ consist of independent uniform binary signs.
+Suppose each designated coordinate can be decoded (from its
+specified probe, which is chosen after encoding) with average
+bit error at most $p<1/2$, using shared randomness $R$ independent
+of $X$ and arbitrary independent decoder randomness.
+For $S$ a $B$-bit retained state, condition on $(S,R)$.
+The optimal conditional bit estimator has error no larger than
+the supplied decoder, since extra independent randomness cannot
+improve Bayes error. Binary Fano and subadditivity yield
+$H(X\mid S,R)\le\sum_j H_2(p_j)\le nH_2(p)$, with $p$ the mean
+error, by concavity. As $H(X\mid R)=n$,
+\[
+ B\ge I(X;S\mid R)\ge n(1-H_2(p)).
+\]
+In particular a uniform per-probe failure probability $p$ for
+logit error $<1-3e_T$ implies the same bit error bound by threshold
+at zero. This does not imply the same lower bound for marginals
+averaged under an arbitrary task distribution, or for a decoder
+required only to output a single continuation specified before
+encoding.
+
+\paragraph{Precision firewall.}
+The exact-real theorem uses an explicit softmax margin growing
+as $\log T$, not bounded query scores independent of length.
+The architecture itself has finite-width independent address
+controls and ordinary softmax; it requires $O(T)$ optional address
+coordinates. No claim of fixed residual width as $T\to\infty$ is
+made. For binary data the companion coordinates are zero and the
+input embeddings are exactly integral. A robust finite-precision
+version follows if the implementation preserves exact prefix
+cancellation and computes probe layer scores and values with
+coordinatewise absolute errors at most $\zeta\le1/32$ before
+softmax, and output writes also have error at most $\zeta$.
+Indeed both preferred gaps decrease by at most $2\zeta$,
+so nonpreferred mass is at most $e^{2\zeta}e_T$.
+Value errors contribute at most $2\zeta$ for the difference of
+heads and the write at most $\zeta$, yielding
+$\|\widetilde y_{i,\ell}-x_{i,\ell}\|_\infty
+\le3e^{2\zeta}e_T+3\zeta<1/4$.
+With these errors output block magnitudes are less than two,
+so the bound on probe normalizers propagates by induction.
+Earlier approximate output blocks are allowed to affect normalization;
+later untouched blocks and controls must still be exact.
+The same sign bound holds if the finite-precision softmax probabilities
+have an additional total variation error per head at most $\zeta$,
+by adding at most $4\zeta$ to the displayed output bound (head
+values bounded by one plus their separate projection error; separate
+the errors by comparing exact bounded values first).
+The resulting bound is still $<1/4$.
+Exact cancellation can be implemented by identical rounded prefix
+head operations and subtracting before the residual update.
+These are explicit sufficient precision requirements, not a claim
+that a fixed number of mantissa bits independent of $T,L,D$ meets
+them: stable softmax, reduction accumulation, normalization and
+weight approximation must meet the stated error budgets.
+Parameter precision can be increased polynomially in bit-length for
+any fixed finite instance; no universal fixed-precision simulation
+over arbitrarily long sequences is assumed.
+
+\paragraph{An actual dyadic sign certificate.}
+Here is a finite arithmetic realization for the binary cube, not just
+an assumption of small numerical error. Choose head dimension $h_0$
+to be a perfect square at least $\max\{T+1,r,\lceil D/2\rceil\}$,
+pad residual width to $2h_0$, and recompute $s_p$ using that padded
+width. Let $b_0=12$ and approximate $s_p$ and each reciprocal RMS
+normalizer by dyadics on mesh $2^{-b_0}$ within one mesh unit, using
+integer-square comparisons (squaring the candidate endpoints
+certifies the enclosure). Denote the approximations by
+$\widehat s_p$ and $\widehat n$. Use exact dyadic linear arithmetic
+for projections, dot products and their difference, with integer
+query gain $a\sqrt{h_0}$ and exact scaling by the integer
+$\sqrt{h_0}$. Round each residual output coordinate to mesh
+$2^{-b_0}$ with error at most a mesh unit; leave untouched registers
+exact. Binary prefix inputs have zero companions and exact integral
+controls.
+
+Set the softmax probability mesh to $2^{-b_p}$, with
+$b_p=4+\lceil\log_2 T\rceil$, and use nearest rounding.
+For prefix queries all scores are zero in both heads, so identical
+rounded head computations cancel; the prefix remains exact.
+For probe queries the nonpreferred logits remain exactly zero.
+If previous probe outputs have absolute value at most two, then
+$1\le v\le5$. The rounded inverse normalizer therefore exceeds
+$2/5$, and $\widehat s_p>9/10$.
+The rounded prefix normalizer exceeds $7/10$, giving both
+preferred logits
+\[
+ a\widehat n_c\widehat s_p\widehat n_p>a/10,
+ \qquad a\widehat s_p\widehat n_c^2>a/10 .
+\]
+Both nonpreferred masses are $< T2^{-a/10}\le1/(256T)$,
+whereas half the probability mesh is
+$2^{-b_p-1}>1/(64T)$. Hence the correctly rounded preferred
+probability is exactly one and every other probability is exactly
+zero. This conclusion is certified by rational inequalities,
+without evaluating exponentials: for these sparse scores the
+implementation can return precisely those rounded values (for
+uniform prefix rows, round the rational $1/t$ identically).
+The rounded output is thus the dyadic approximation to
+$\widehat s_p\widehat n_p x_{i,\ell,b}$, whose difference from
+$x_{i,\ell,b}$ is less than
+$(3+2^{-b_0})2^{-b_0}+2^{-b_0}<1/16$:
+expand the product around $s_p n_p=1$, using $s_p<2$ and
+$n_p\le1$. In particular its magnitude is less than two, closing
+the induction. All projection, score, square comparison and
+accumulation arithmetic uses finite integers/dyadics; enough integer
+bits to hold the sums and weight scales are required, growing
+with the dimensions. No fixed total machine-word width is claimed.
+The finite implementation preserves the constant binary sign
+margin and storage lower bounds; it is not a continuous encoding
+on the full real cube and does not inherit the continuous inverse
+theorem by fiat.
+
+A logit error guarantee is not automatically a total variation
+or coordinatewise output-probability guarantee of the same
+constant, especially as the number of logits grows. A terminal
+positive scalar normalization preserves signs of the exact logits,
+and on bounded probe residuals these signs retain a constant
+margin, but the continuous bi-Lipschitz theorem above uses the
+specified readout. This distinction is essential when applying
+the packing result to text models.
+
+\paragraph{Relation to earlier bounds.}
+Haris--Onak (\url{https://arxiv.org/abs/2502.15955}) and Chen
+et al. (\url{https://arxiv.org/abs/2606.07205}) study streaming
+attention approximation via finite-space communication lower bounds.
+The latter obtains nearly tight precision-dependent bounds in
+its own model. The present result is an explicit shared-width
+causal construction across actual layers, with exact prefix
+cancellation and depth-independent conditioning on the reachable
+behavior map. It is not a claim to supersede their general
+streaming results, nor to prove a lower bound for retrained
+architectures on restricted input distributions.

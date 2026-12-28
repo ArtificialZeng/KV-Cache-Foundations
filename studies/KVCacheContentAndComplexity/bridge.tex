@@ -1,0 +1,50 @@
+\section{A joint bit--read boundary and an exact adversarial feedback channel}
+\label{sec:bridge}
+The previous readout theorems are most informative when placed on the same cut as a cache-memory bound. They must not be multiplied together as though cache bits and noisy reads were independent bottlenecks on the same information. We first isolate a different, sharp, deterministic feedback law, whose proof does not use derivatives or a linear key map.
+
+\begin{definition}[Bounded scalar feedback interface]
+A sender with a message $X\in\{1,\ldots,J\}$ provides signals
+$u_i(X,y_{<i})\in[-A,A]$, $1\le i\le M$. The receiver observes $y_i=u_i+e_i$. Both parties know the rules. No message-dependent auxiliary signal is available. A zero-error rule must work for every message and every admissible noise sequence, including noise chosen causally after observing the current signal. Assume $A>0$ and $\eta>0$.
+\end{definition}
+
+\begin{theorem}[Exact peak-limited box-noise feedback capacity]
+For $|e_i|\le\eta$ the largest possible number of messages is
+\[
+ J_{\max}(M,A,\eta)=\left\lceil A/\eta\right\rceil^M.
+\]
+This holds even for arbitrary adaptive encoders. If the sender sees only an $s$-bit cache state of the message, the maximum is instead $\min(2^s,\lceil A/\eta\rceil^M)$ in this unrestricted finite-message interface.
+\end{theorem}
+\begin{proof}
+Write $K=\lceil A/\eta\rceil$. Partition $[-A,A]$ into $K$ intervals of equal width $2A/K\le 2\eta$, with any consistent rule at shared endpoints. Their midpoints form an alphabet of $K$ possible receiver outputs. On every round, an adversary replaces the true signal by the midpoint of its interval, an admissible error, regardless of previous noisy outputs or any adaptation. Thus the whole observed transcript under this adversary has at most $K^M$ possible words. Two messages with the same such word cannot be decoded both correctly. Independently, two messages with the same complete state yield the same transcript under a common error policy, giving the $2^s$ bound.
+
+For $K=1$, transmit one message. For $K\ge2$, take $K$ equispaced points of the closed signal interval. Consecutive points are at distance $2A/(K-1)>2\eta$, because $K-1<A/\eta$. The noise intervals are disjoint, and a fixed nearest-neighbor decoder works, including every allowed endpoint. Send an arbitrary length-$M$ codeword over this alphabet, with no feedback. Choose any desired subset up to the smaller of the two stated bounds and encode its index in the state. This attains both restrictions together. In particular the ceiling, not a floor plus one, is essential at integer $A/\eta$.
+\end{proof}
+
+The scalar peak channel is an abstract receiver interface, not a claim that every trained attention map realizes every signal. In the globally content-aware centered-cube model, the extremal amplitude derived in the first chapter is attained on a balanced-sign archive with a zero coordinate if the length is odd. Two permissible rows concentrating on opposite signs give the two endpoints. By choosing distinct archives in a sufficiently small relative interior neighborhood of a scaled extremizer, both ends of any smaller symmetric signal interval are still attainable, and convex row interpolation realizes arbitrary finite channel alphabets. Because $K-1<A/\eta$, a strictly smaller amplitude $A'<A$ still has $\lceil A'/\eta\rceil=K$. The block code therefore transfers to that unconstrained encoder, but not automatically to tokenwise keys or a fixed low-width learned query generator. The theorem holds for per-coordinate adversarial noise; for a joint Euclidean budget it gives the rigorous sandwich below.
+
+\begin{corollary}[Joint noise and memory]
+Let $J_2(M,A,\eta)$ denote the maximal message count with $\sum_i e_i^2\le\eta^2$. Then
+\[
+ \lceil A/\eta\rceil^M\le J_2(M,A,\eta)
+ \le \lceil A\sqrt M/\eta\rceil^M.
+\]
+The upper bound still holds with interaction; both bounds may be capped at $2^s$. If $\eta\ge A\sqrt M$, there is exactly one distinguishable message.
+\end{corollary}
+\begin{proof}
+The joint ball is contained in the coordinate box of radius $\eta$, and contains the coordinate box of radius $\eta/\sqrt M$. Use the preceding theorem with each box. In the last case, the adversary can force all outputs to zero by choosing $e_i=-u_i(X,0,\ldots,0)$ inductively, with total norm at most $A\sqrt M$.
+\end{proof}
+
+\begin{theorem}[Noisy attention and the complete cache cut]
+Let $X$ be uniform on $2^h$ messages, $Z$ a directly observable side message taking at most $2^z$ values, and $S$ the remaining complete persistent cache with at most $2^s$ values. Conditional on $Z$, each noisy read is a function of $(S,Z,Y_{<i})$ and independent private randomness, plus a fresh independent $N(0,\sigma^2)$ noise, with $\sigma>0$. Suppose its measurable noiseless signal is bounded in absolute value by $A$, uniformly over all inputs and transcripts. If decoding $X$ from $(Z,Y_{1:M})$ has error probability $p_e$, then, in bits,
+\[
+ h(1-p_e)-h_2(p_e)
+ \le z+\min\left\{s,\ \frac{M}{2}\log_2(1+A^2/\sigma^2)\right\}.
+\]
+Here $h_2$ is binary entropy. The Gaussian variance bound may be replaced by the exact peak-constrained scalar Gaussian capacity, measured in bits.
+\end{theorem}
+\begin{proof}
+Private randomness can be revealed to the receiver at no cost when independent of the data. Write it as $R$. By the chain rule,
+$I(X;Z,Y,R)\le z+I(X;Y\mid Z,R)$. Conditional on the side message and independent randomness, $X\to S\to Y$ is a Markov chain, even when each signal is chosen adaptively from past noisy reads; thus the latter term is at most $s$. The per-read entropy argument is also conditional: each signal given the past, $Z,R$ lies in $[-A,A]$, and the entropy of the received scalar is at most that of a Gaussian with variance $A^2+\sigma^2$. Given $X,Z,R,Y_{<i}$ the fresh noise is independent and its differential entropy is that of a Gaussian of variance $\sigma^2$. Summing difference bounds gives the second term. The same argument using the supremum over bounded signal distributions gives the peak-capacity variant. Finally Fano's inequality in the finite alphabet gives $H(X\mid Z,Y,R)\le h_2(p_e)+p_e h$. Combine. If state construction itself uses independent random coins, revealing all such coins preserves both the state budget and the argument.
+\end{proof}
+
+A large buffer of directly available exact prefix bits belongs in $Z$; a buffer reread only through bounded noisy attention belongs in $S$. A bypass residual containing old message bits is not free. Conversely, if $s\ge h$ and enough read bandwidth is available, these two lower bounds alone cannot refute the existence of a successful decoder. The conjunction is the correct information-budget boundary, not a computational lower bound for arbitrary tasks. It also does not identify hardware FLOPs with the number of scalar observations.

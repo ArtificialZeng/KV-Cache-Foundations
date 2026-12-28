@@ -1,0 +1,354 @@
+\section{Content-coupled attention as a bounded noisy channel}
+\label{sec:content-capacity}
+Consider an archive \(X\in\mathbb R^n\), \(n\ge2\), and
+\(M\) scalar reads
+\[
+Y_j=U_j+\xi_j,\qquad U_j=p_j(X,R_0,Y_{<j})^\top X,\qquad
+\xi_j\stackrel{\rm iid}{\sim}N(0,\sigma^2),\quad \sigma>0.
+\]
+The independent seed \(R_0\) is public to the decoder; the row
+controllers are measurable, may inspect the whole archive, and may
+use all past observations. The noise is independent of the archive
+and the seed. There is no additional history-bearing side channel.
+Every row belongs to
+\[
+{\cal P}_\kappa=\{p\ge0:\ \sum_i p_i=1,\ p_i\le\kappa p_j
+\ \forall i,j\},\qquad \kappa\ge1.
+\]
+Equivalently the softmax logit span is at most \(\log\kappa\).
+The unit of information is nats. The model deliberately grants more
+content access than a fixed learned attention head. Its conclusions
+are not claims of unconstrained transformer simulation.
+
+\subsection{Exact support functions and the necessity of centering}
+Let \(P=I-\mathbf1\mathbf1^\top/n\) and
+\[
+B_{n,\kappa}=\max_{0\le k\le n}
+\frac{(\kappa-1)^2k(n-k)}{n[n+k(\kappa-1)]^2}.
+\]
+As in Study II, this is exactly \(\max_{p\in{\cal P}_\kappa}\|Pp\|^2\):
+write \(p_i=z_i/\sum z_i\) with \(z_i\in[1,\kappa]\).
+Holding the other coordinates fixed, the derivative of
+\((z_i^2+a)/(z_i+b)^2\) has the sign of \(bz_i-a\), so a maximizer
+is at a box vertex. Exactly \(k\) elevated entries give the displayed
+expression. Its continuous maximum occurs at \(k=n/(\kappa+1)\);
+hence \(B_{n,\kappa}\le(\kappa-1)^2/(4\kappa n)\).
+
+\begin{theorem}[Sharp centered amplitude]
+On \(X\in\mathbf1^\perp,\ \|X\|_2\le R\), the largest possible
+absolute read is \(A_2=R\sqrt{B_{n,\kappa}}\).
+On the centered cube \(X\in[-R,R]^n,\ \sum_iX_i=0\), the largest
+possible absolute read is
+\[
+ A_\square=\frac{R(\kappa-1)\lfloor n/2\rfloor}
+ {n+(\kappa-1)\lfloor n/2\rfloor}.
+\]
+Both are attained.
+\end{theorem}
+\begin{proof}
+The first follows by the Cauchy--Schwarz inequality on
+\(\mathbf1^\perp\); equality is obtained by aligning \(X\) with the
+centered maximizing probability row (the case \(\kappa=1\) is
+immediate). For a fixed cube point, \(p^\top X\) is fractional-linear
+in each \(z_i\) separately, so an extremum is attained at a vertex
+of the weight box. For its elevated subset \(S\), \(|S|=k\), the read
+is \((\kappa-1)\sum_{i\in S}X_i/[n+k(\kappa-1)]\). The absolute
+subset sum is at most \(R\min(k,n-k)\), and this bound is attainable:
+assign the smaller side appropriate endpoint values and balance the
+other side. The resulting quotient increases up to \(n/2\) and
+decreases after \(n/2\). For odd \(n\), the two neighboring integer
+numerators are equal and the smaller \(k\) has the smaller
+denominator. Thus the maximum is attained at \(k=\lfloor n/2\rfloor\).
+A witness has \(k\) coordinates \(R\), \(k\) coordinates \(-R\),
+and, when \(n\) is odd, one zero. Elevate the positive coordinates.
+\end{proof}
+
+A fixed bound on individual coordinates is not the same as a fixed
+bound on total Euclidean energy. For fixed \(\kappa>1,R>0\) the cube
+amplitude stays of constant order as \(n\) grows, whereas the
+Euclidean-ball amplitude is \(O(n^{-1/2})\).
+If the mean \(\mu=n^{-1}\sum X_i\) is known and \(X_i\in[-R,R]\),
+the exact positive maximum of the contrast \(p^\top(X-\mu\mathbf1)\)
+for a given elevated subset size \(k\) is
+\[
+ \frac{(\kappa-1)\min\{k(R-\mu),(n-k)(R+\mu)\}}
+ {n+k(\kappa-1)} .
+\]
+Indeed the centered subset sum cannot exceed either term, and both
+upper limits can be approached or attained by saturating the smaller
+constraint and balancing the other coordinates in their intervals.
+The negative maximum is obtained by replacing \(\mu\) by \(-\mu\).
+Maximize over \(k\) and the signs. If the mean is unknown it cannot
+be discarded: at \(\kappa=1\), a random constant archive \(X=\pm
+R\mathbf1\) with equal probabilities transmits the sign through an
+ordinary binary-input Gaussian channel, despite zero contrast
+amplitude. Conditioning on a publicly known mean and subtracting
+it from each read is a legitimate contrast-only experiment.
+
+\subsection{The global information ceiling}
+For \(A\ge0\) define the scalar peak-constrained channel functional
+\[
+ C_{\rm pk}(A,\sigma)=\sup_{\operatorname{supp} U\subset[-A,A]}
+ I(U;U+\xi),\qquad \xi\sim N(0,\sigma^2)\text{ independent}.
+\]
+The amplitude-constrained Gaussian channel and its discrete
+capacity optimizer are classical (Smith, Information and Control
+18 (1971), 203--219,
+\href{https://doi.org/10.1016/S0019-9958(71)90346-9}{DOI}).
+We use its defining variational functional, not a false Gaussian
+input formula.
+
+\begin{theorem}[Content-dependent adaptive information bound]
+If every allowed archive satisfies either centered domain of the
+amplitude theorem, with its corresponding \(A\), then
+\[
+ I(X;R_0,Y^M)\le M C_{\rm pk}(A,\sigma)
+ \le \frac{M}{2}\log(1+A^2/\sigma^2).
+\]
+The second inequality is strict if \(M>0\), \(A>0\). For an archive
+with \(X\in\mathbf1^\perp\) almost surely and finite second moment \(E\|X\|^2\), an alternative
+bound is
+\[
+ I(X;R_0,Y^M)\le \frac{M}{2}
+ \log(1+B_{n,\kappa} E\|X\|^2/\sigma^2).
+\]
+\end{theorem}
+\begin{proof}
+Condition on the seed and the past transcript. The content-aware row
+may depend on \(X\), but \(U_j\) lies in the fixed interval
+\([-A,A]\). Conditional on \(X\) and the past, the next output is a
+shift of an independent Gaussian. Thus
+\[
+ I(X;Y_j\mid R_0,Y_{<j})
+ =I(U_j;U_j+\xi_j\mid R_0,Y_{<j})\le C_{\rm pk}(A,\sigma).
+\]
+Sum by the chain rule and independence of the seed. Extra independent
+private coins may be revealed for an upper bound.
+The maximum-entropy bound gives \(I(U;U+\xi)\le
+\tfrac12\log(1+\operatorname{Var}(U)/\sigma^2)\).
+For a rigorous strict inequality at the supremum, the set of laws
+on \([-A,A]\) is weakly compact. Their Gaussian-convolved densities
+converge pointwise under weak convergence. The densities lie between
+\(\phi_\sigma(|y|+A)\) and \(\phi_\sigma((|y|-A)_+)\); these bounds
+give a uniform integrable dominating function for
+\(|f(y)\log f(y)|\). The output entropy, hence the channel
+functional, is continuous, so a maximum exists. Equality in the
+Gaussian entropy bound would force \(U+\xi\) Gaussian with variance
+\(A^2+\sigma^2\); Gaussian characteristic-function deconvolution
+would force \(U\) to be a nondegenerate Gaussian, impossible with
+bounded support. Finally \(|U_j|^2\le B_{n,\kappa}\|X\|^2\)
+pointwise in the finite-moment setting. Apply the entropy bound
+conditional on the transcript, integrate, and use concavity of
+the logarithm and the unconditional second-moment bound.
+\end{proof}
+
+If the archive contains \(b\) independent fair bits and the same
+transcript must answer any subsequently chosen coordinate, with
+average bit error \(\epsilon\le1/2\), conditional entropy
+subadditivity and binary Fano give
+\[
+ M C_{\rm pk}(A,\sigma)\ge b[\log2-h(\epsilon)].
+\]
+Here \(h\) is binary entropy in nats. This is a readout bound, not a
+bound on arithmetic, cache updates, or a decoder given another
+history-dependent input.
+
+\subsection{Independent-token concentration and correlated escapes}
+\begin{proposition}[Fixed-query local scores]
+Suppose \(X_i\) are independent scalar inputs in \([-R,R]\);
+the score of token \(i\) is a function only of \(X_i\) with a
+fixed query, and all admitted complete score arrays have span
+at most \(\log\kappa\). Then the single read
+\(U=\sum p_i(X)X_i\) satisfies
+\[
+ \operatorname{Var}(U)\le nR^2 c_\kappa^2,\qquad
+ c_\kappa=\frac{\kappa}{\kappa+n-1}.
+\]
+For the contrast read \(U-\bar X\) the corresponding bound is
+\(nR^2(c_\kappa+1/n)^2\).
+\end{proposition}
+\begin{proof}
+When coordinate \(i\) changes, the conditional weighted average
+\(U_-\) of the other tokens is unchanged. The difference is
+\(p'_i(X'_i-U_-)-p_i(X_i-U_-)\); its absolute value is at most
+\(R(p_i+p'_i)+R|p_i-p'_i|\le2Rc_\kappa\).
+The Doob martingale revealing independent coordinates has increment
+conditional range at most this bounded difference, since the law
+of the unrevealed coordinates is unchanged. Its conditional variance
+is at most one fourth of the squared range. Summing the orthogonal
+increment variances proves the claim; subtracting the mean adds at
+most \(2R/n\) per difference.
+\end{proof}
+This is \(O(R^2/n)\) at fixed \(\kappa\), and does not cover a
+query already coupled to all input coordinates. Truly independent
+coordinates whose sum is constant almost surely are necessarily
+degenerate (sum their variances).
+
+Two explicit counterexamples prevent transplantation of this
+concentration estimate or Study II's fixed-row Gaussian covariance
+formula to arbitrary content-coupled reads. For even \(n\), let \(S\)
+be uniformly distributed over balanced sign vectors, and let
+\(B\) be an independent \(\operatorname{Bernoulli}(1/2)\) variable.
+For \(X=BS\), \(\operatorname{Cov}(X)=nP/[2(n-1)]\): the pair
+sign expectation is \(-1/(n-1)\) by the zero-sum identity and
+permutation symmetry. Elevate positive coordinates and leave the
+other logits zero. The read is
+\(U=(\kappa-1)B/(\kappa+1)\), so its variance is
+\((\kappa-1)^2/[4(\kappa+1)^2]\), strictly positive and independent
+of \(n\) for \(\kappa>1\). The archive entropy is
+\(\log2+\tfrac12\log\binom n{n/2}\), linear in \(n\); this read
+depends only on \(B\) and conveys at most \(\log2\) nats. High
+read variance does not imply retention of ordered information.
+
+For \(X\sim N(0,s^2P)\) with \(s>0,\kappa>1\), elevate positions whose sign equals the
+sign of \(X_1\) (the null event \(X_1=0\) can be assigned arbitrarily).
+The resulting probability vector is unchanged when \(X\) is negated
+and the read changes sign. Since the positive and negative absolute
+sums both equal \(\|X\|_1/2\),
+\[
+ |U|\ge\frac{\kappa-1}{2\kappa n}\|X\|_1,\qquad
+ \operatorname{Var}(U)\ge
+ \frac{(\kappa-1)^2s^2(1-1/n)}{2\pi\kappa^2}.
+\]
+The second inequality follows by Jensen and the marginal Gaussian
+absolute means. Every fixed row instead satisfies
+\(\operatorname{Var}(p^\top X)\le s^2B_{n,\kappa}\).
+The ratio of these bounds is at least \(2(n-1)/(\pi\kappa)\).
+This is a one-read nonlinear content selection effect, not a
+contradiction to Study II's transcript-only Gaussian design theorem.
+
+\subsection{Peak-channel attainability in a permissive local-key interface}
+The ceiling can be sharp as an information supremum over arbitrary
+archive laws and arbitrary content-aware controllers, rather than over
+the weights of a fixed transformer.
+
+\begin{theorem}[Finite-horizon coding on the centered cube]
+For the centered cube, \[\sup I(X;Y^M,R_0)=MC_{\rm pk}(A_\square,\sigma)\]
+in the permissive content-aware interface. The supremum is unchanged
+even if queries are fixed public vectors, provided arbitrary local
+key maps of dimension \(M\) and arbitrary input precision are allowed.
+\end{theorem}
+\begin{proof}
+If \(A_\square=0\) the statement is immediate. Otherwise set
+\(m=\lfloor n/2\rfloor\), and use
+\(x^*=(R^m,(-R)^m,0^{n-2m})\), where superscripts indicate
+repetitions. Fix \(A'<A_\square\) and choose \(t_0\in(0,1)\) such
+that \(t_0A_\square>A'\).
+For any finite set of channel codewords \(u(w)\in[-A',A']^M\),
+give each label \(w\) a distinct scale \(t_w\in(t_0,1)\) and
+archive \(X(w)=t_wx^*\). For the \(j\)-th read, let
+\[
+ a_j(w)=1+\frac{n|u_j(w)|}{m(t_wR-|u_j(w)|)}.
+\]
+This lies in \([1,\kappa]\) because \(|u_j(w)|<t_wA_\square\).
+Elevate by factor \(a_j(w)\) the \(m\) positions of the sign of
+\(u_j(w)\) and give all other positions unit weight. Direct
+substitution shows the weighted read is exactly \(u_j(w)\).
+The construction requires no feedback. Moreover the magnitude of each
+nonzero input identifies \(w\) via a finite lookup and its sign
+identifies its group. A tied local key map of that scalar can
+output the vector of \(M\) log weights; the zero coordinate always
+outputs zero. Public coordinate queries, scaled to cancel the
+usual dot-product normalization, implement these reads.
+The lookup can be interpolated between the finitely many input
+values. No bound on its parameter count, precision, or derivative
+is claimed.
+
+Finite input laws are dense on the peak interval, and their
+convolved differential entropies are continuous by the preceding
+domination argument. Choose finite one-dimensional input laws
+arbitrarily close to \(C_{\rm pk}(A',\sigma)\), take their \(M\)-fold
+product as the codeword law, and use the explicit construction.
+The mutual information is exactly the sum of the independent
+channel mutual informations. Finally scaling inputs shows
+\(C_{\rm pk}(A',\sigma)\to C_{\rm pk}(A_\square,\sigma)\) as
+\(A'\uparrow A_\square\), again by continuity. This proves the
+lower supremum and the converse follows from the capacity theorem.
+\end{proof}
+The local map cheats no mathematical assumption, but potentially
+expends enormous precision, key width, and model complexity.
+It encodes different multisets through their distinct amplitudes,
+and is not a proof that a bounded-width learned head reaches capacity.
+
+\subsection{Multiset quotient, positional escape, and stability}
+Tied unmarked local keys \(\psi(X_i)\), with shared query a function
+only of the observed transcript and public seed, make each read
+permutation invariant. For permuted archives the laws of the whole
+transcript agree by induction (couple the same noises). Thus no
+number of reads can recover ordered labels on a common multiset
+orbit. For balanced signs this orbit has
+\(\binom n{n/2}\) members. This is a conditional attention
+specialization of the classical permutation-invariant setting;
+see Zaheer et al., \href{https://arxiv.org/abs/1703.06114}{Deep Sets}.
+With position keys \(e_i\), the query \(\log\kappa\,e_j\)
+instead yields \(U_j=(\kappa-1)X_j/(n+\kappa-1)\)
+for a centered archive. For balanced signs of magnitude \(R\)
+this recovers the requested sign exactly without noise and under
+scalar noise strictly below \((\kappa-1)R/(n+\kappa-1)\).
+
+\begin{proposition}[Multiset and positional stability]
+Suppose \(|X_i|,|X'_i|\le R\), tied \(L_\psi\)-Lipschitz keys
+\(\psi(X_i)\), a common query of norm at most \(Q\) (including
+score scaling), and endpoint score spans at most \(\log\kappa\).
+Then
+\[
+ |U(X)-U(X')|\le
+ n c_\kappa(1+2RQL_\psi)\,
+ W_1\!\left(n^{-1}\sum_i\delta_{X_i},n^{-1}\sum_i\delta_{X'_i}\right).
+\]
+If keys are instead \(\psi(X_i)+r_i\) with fixed marks
+\(\|r_i\|\le\delta\), and \(X'\) permutes \(X\), then
+\[
+ |U(X)-U(X')|\le 2R\tanh(Q\delta).
+\]
+If either bound is \(\Delta\) uniformly along identical transcript
+prefixes of two archives, then the adaptive Gaussian transcripts
+satisfy
+\[
+ D_{\rm KL}(\mathcal L(Y^M,R_0\mid X)\|
+                 \mathcal L(Y^M,R_0\mid X'))\le
+ M\Delta^2/(2\sigma^2),\qquad
+ {\rm TV}\le\sqrt M\,\Delta/(2\sigma).
+\]
+\end{proposition}
+\begin{proof}
+Pair values by an optimal empirical matching (the sorted matching
+in one dimension). Interpolate values and logits linearly.
+Probability coordinates throughout the segment are at most
+\(c_\kappa\), since the score span is convex. Differentiating the
+softmax average gives
+\[
+ U'(t)=\sum_i p_i(t)\Delta X_i+
+       \sum_i p_i(t)(X_i(t)-U(t))\Delta z_i .
+\]
+Integrate using \(|X_i(t)-U(t)|\le2R\) and
+\(|\Delta z_i|\le QL_\psi|\Delta X_i|\).
+For a marked permutation, align the same values, so corresponding
+logits differ by at most \(2Q\delta\), with oscillation at most
+\(4Q\delta\). For positive probabilities \(p,q\), if the log
+likelihood ratio has oscillation \(D\), then
+\({\rm TV}(p,q)\le\tanh(D/4)\). To see this, write the ratio
+\(T=p_i/q_i\in[a,b]\) with \(E_qT=1\).
+The convex chord bound on \(|T-1|\) gives
+\({\rm TV}\le(1-a)(b-1)/(b-a)\). For fixed \(b/a=s\ge1\)
+this is maximized at \(a=s^{-1/2}\), by elementary
+differentiation, giving \((\sqrt s-1)/(\sqrt s+1)\).
+The case \(s=1\) is immediate. This sharp Hilbert--TV
+inequality is prior work (Cohen--Fausti,
+\href{https://arxiv.org/abs/2309.02413}{arXiv:2309.02413}).
+The weighted average difference is at most \(2R\,{\rm TV}\).
+Finally at a common observed transcript the read rule has the
+same query on the two archives. The next Gaussian means differ by
+at most \(\Delta\), so their KL is at most
+\(\Delta^2/(2\sigma^2)\). The chain rule for KL and Pinsker
+give the displayed bounds.
+\end{proof}
+For binary discrimination with equal prior, the minimum error is
+\((1-{\rm TV})/2\). Thus a prescribed error \(\epsilon<1/2\)
+requires \(\sqrt M\,\Delta/(2\sigma)\ge1-2\epsilon\).
+When no marks are present the bound is exact blindness at every
+read budget. This does not apply to arbitrary nonlocal
+content-aware query selection: that selection itself can see
+ordering. Neither the bounded-input Gaussian capacity theorem nor
+the multiset quotient asserts equivalence to a trained
+LastKV checkpoint.
