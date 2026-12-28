@@ -1,0 +1,10 @@
+I adaptive: 86,198 exact supporting assertions PASS
+I Bayesian: 10,457 exact supporting assertions PASS
+I prefix sparse: 187,515 exact supporting assertions PASS
+II invariance and order: 208,883 exact supporting assertions PASS
+III finite-word/oracle: 336,318 exact supporting assertions PASS
+IV reachable maps: 8,318 exact supporting assertions PASS
+IV normalizers: 10,156 exact supporting assertions PASS
+IV allocation: 30,584 exact supporting assertions PASS
+Integrated resource checks: 265,822 exact supporting assertions PASS
+TOTAL: 1,144,251 exact supporting assertions PASS

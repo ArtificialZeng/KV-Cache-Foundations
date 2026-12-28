@@ -1,0 +1,34 @@
+\subsection{Allocation complexity: exact phase transitions are combinatorial}
+\label{sec:group-hardness}
+The layer partition is not a cosmetic choice: even exact raw-logit preservation at fixed visible positions embeds a classical packing problem. This result addresses a finite mathematical allocation problem, not the running time of training any particular transformer. Empirical grouping and routing are already present in xKV \cite{xkv}, CommonKV \cite{commonkv}, Stochastic KV Routing \cite{routing} and KV-Kaizen \cite{kaizen}; the following theorem supplies an exact obstruction for the specified target-logit interface.
+
+\begin{theorem}[Strong NP-completeness of arbitrary exact layer grouping]\label{thm:pack}
+Given rational centered target logit matrices $Z_1,\ldots,Z_L$ with a common column count and integers $(k,r)$, decide whether the layers can be partitioned into at most $k$ shared-key groups, each with key width at most $r$, preserving every row's softmax distribution. This finite decision problem is NP-complete, indeed strongly NP-hard already when every matrix consists of rows from a single family of mutually orthogonal vectors with entries $0,\pm1$, all distinct across the layers. The same result holds when the numerical normalizer is required, with a fixed zero-logit reference token. The input is the rational logit matrices, not transcendental probabilities.
+\end{theorem}
+\begin{proof}
+Membership in NP: a partition certificate permits exact rational rank computations of the stacked matrices, and the grouped rank theorem proves equivalence. For hardness reduce strongly NP-complete 3-PARTITION \cite{gj}. There are $3k$ positive integers $w_1,\ldots,w_{3k}$ of total $kr$ with $r/4<w_i<r/2$. In the strongly hard subfamily their magnitudes are polynomially bounded in the instance size. Choose $N=2\sum_i w_i$ positions, and independent centered rows
+\[
+  h_j=e_{2j-1}-e_{2j},\qquad 1\le j\le kr .
+\]
+Give layer $i$ its $w_i$ distinct rows from consecutive disjoint portions of this list. For any group $G$, orthogonality gives $\operatorname{rank}Z_G=\sum_{i\in G}w_i$. Thus at most $k$ groups of width $r$ are feasible iff the items can be packed into $k$ bins of capacity $r$. Since the total width is $kr$, exactly $k$ full groups are required, each necessarily of size three by the strict item bounds. This is precisely the 3-PARTITION instance. The rational matrices have polynomial total size in the restricted input because the numeric magnitudes are polynomially bounded. Adding a fixed zero-logit reference makes exact absolute logits observable; centered rows remain unchanged and the same rank condition applies. No denominator is fused.
+\end{proof}
+
+This reduction even uses logits of bounded range $2$ in each target row, and all rows have the same normalized probability floor $e^{-1}/(N-2+e+e^{-1})$ before adding a reference. Thus bounded target logits do not make arbitrary allocation a simple dimension sum. Exact feasibility of an arbitrary \emph{learned} nonlinear model is not the decision problem above.
+
+\paragraph{Integer spectral-tail gap and exact phase.}
+For these orthogonal rows, each nonzero singular value of a stacked group is $\sqrt2$, hence
+\[
+ E_{k,r}^2=2\min_{|\mathcal P|\le k}
+      \sum_{G\in\mathcal P}\left(\sum_{i\in G}w_i-r\right)_+.
+\]
+Consequently a NO instance has a strictly positive spectral defect of at least $2$, which turns into a positive JS floor by the corresponding anchored or centered comparison. The total capacity inequality $\sum_i w_i\le kr$ and the separate layer condition $w_i\le r$ are both necessary but are not sufficient: three layers of input widths $(2,2,2)$ with $k=2,r=3$ have total capacity equality but every partition has defect at least $2$. At $k=3$ the optimum is zero. More generally, replacing the rows by a common scalar multiple rescales squared logit defect by its square without changing feasibility. This separates zero-error phases from merely small spectral tails. No universal constant JS lower bound independent of the target's probability floor is asserted.
+
+\begin{proposition}[Contiguous groups: polynomial exact solution]
+If groups must be contiguous in layer order, the minimal exact group count at a fixed width $r$ is obtained by greedily selecting each longest prefix of the remaining layers whose stacked rank is at most $r$. If some singleton violates the width, exact compression is impossible. The minimum squared logit error with at most $k$ contiguous groups is attained by the interval dynamic program above.
+\end{proposition}
+\begin{proof}
+Feasibility is hereditary under deleting layers. The first greedy interval ends at least as far as the first interval of any feasible partition. Remove the greedy interval from that competing partition; its remaining suffix intervals, truncated or empty as necessary, are feasible. Thus from a partition of $s$ intervals the residual admits at most $s-1$ intervals. Induct to prove the greedy optimum. Rank tests and exact rational arithmetic take polynomial time. For the approximate statement, the last interval of a $j$-layer prefix begins at some $i+1$; the cost separates over the preceding optimum and its own squared tail. Minimizing over $i$ and group count is the dynamic-program identity. Computing singular tails to certified precision is separate from exact rank testing; no exact algebraic root oracle of polynomial bit cost is claimed here.
+\end{proof}
+
+\paragraph{Allocation and rank are two independent resources.}
+Allowing layer-specific adapters on a large shared hidden state changes the problem: arbitrary new key maps may bypass the common-key factorization restriction, unless their shared latent also has constrained width and the adapter class is specified. Allowing one head to query several groups simultaneously changes the partition model as well. Keeping the boundaries explicit is the point of the reduction.

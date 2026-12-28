@@ -1,0 +1,8 @@
+Study II final build validation
+pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)
+Title:           Adaptive, Invariant, and Shared KV Memory: Exact Architectural Boundaries
+Author:          Zijian Zeng
+Pages:           33
+File size:       474746 bytes
+Final LaTeX diagnostics (errors, undefined refs, overfull boxes, warnings):
+None.

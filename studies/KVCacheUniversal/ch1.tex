@@ -1,0 +1,427 @@
+\section{Adaptive collective attention: exact deterministic minimax law}
+\label{sec:adaptive-collective}
+
+\subsection{Interfaces and primary-source boundary}
+
+We distinguish retained information, the number of scalar attention
+responses, and conditioning of their joint readout. These are not the
+same complexity measure. Fix $n\ge2$ scalar archived values, and set
+$V=\mathbf1^\perp\subset\mathbb R^n$, $P=I-\mathbf1\mathbf1^\top/n$.
+The unknown archive is $x\in V$ with $\|x\|_2\le1$; the known mean
+offset may be added back without affecting the results. An adaptive
+deterministic controller has access to $m$ scalar outputs
+\[
+ y_i=p_i(y_1,\ldots,y_{i-1})^\top x+e_i,
+ \qquad 1\le i\le m,
+\]
+where each row is a softmax probability vector with score range at most
+$\log\kappa$, $\kappa\ge1$. Equivalently
+\[
+ \mathcal P_\kappa
+ =\{p\ge0:\ \textstyle\sum_t p_t=1,\ p_t\le\kappa p_s
+       \text{ for all }s,t\}.
+\]
+All components are positive. The controller may change its keys, queries,
+or entire attention row in any manner depending on prior outputs and
+public side data, but not directly on the unknown $x$. Unless stated
+otherwise, noise is \emph{joint adversarial readout noise}
+$\|e\|_2\le\eta$ across the complete $m$-response transcript. The state to
+be recovered cannot reach the decoder through a second side channel.
+The number of outputs is not a bound on actual memory traffic or arithmetic
+cost per output.
+
+The deterministic zero-information-branch argument has a classical
+antecedent in information-based complexity. In particular, the
+authors of \emph{On the power of adaption and randomization},
+Forum of Mathematics, Sigma \cite{forum},
+\href{https://www.cambridge.org/core/journals/forum-of-mathematics-sigma/article/on-the-power-of-adaption-and-randomization/3633856556AFDE5A9942452F04CC5D39}{Propositions 4.1--4.2 and their proof},
+explicitly freeze linear measurements along the midpoint branch of a
+symmetric convex set. We claim no novelty for that general proof
+principle. Compressive binary search
+(\url{https://arxiv.org/abs/1202.0937}) and Castro's adaptive sensing lower
+bounds (\url{https://arxiv.org/abs/1206.0648}) study sparse support recovery
+under different measurement/noise constraints.
+
+Two directly inspected 2026 cache papers are especially relevant.
+\emph{Read What Matters} (\url{https://arxiv.org/html/2610.11245v1},
+Section 2 and Appendix B.3) explicitly distinguishes storage bits,
+bits fetched from a write-once cache, public query-dependent addresses,
+and adaptation to previously returned bits; it establishes a
+query-dependent access separation at equal read-bit budgets.
+\emph{RefineKV} (\url{https://arxiv.org/html/2611.28171v1},
+Section 3 and Appendix A) derives query-dependent cluster selection
+from attention-output distortion and mass redistribution bounds.
+Neither resource model is identified with the noisily observed scalar
+softmax linear measurements above. A bit-fetch separation need not imply
+a separation in the number of scalar attention outputs, and conversely.
+Our contribution below is the exact bounded-logit attention specialization,
+its sharp finite-size frame calibration, and extension to feedback,
+content-dependent keys at a constant archive, and restricted sparse
+domains. It is not a priority claim for adaptive sensing generally.
+
+\subsection{The exact finite-size row budget and its frame calibration}
+
+\begin{lemma}[Exact centered softmax row budget]\label{lem:row-budget-II}
+For $\kappa>1$ define
+\[
+ B_{n,\kappa}=
+ \max_{k\in\{\lfloor n/(\kappa+1)\rfloor,
+                 \lceil n/(\kappa+1)\rceil\}}
+ \frac{(\kappa-1)^2k(n-k)}
+ {n[n+k(\kappa-1)]^2}.
+\]
+For $\kappa=1$ set $B_{n,1}=0$. Then
+\[
+ \max_{p\in\mathcal P_\kappa}\|Pp\|_2^2=B_{n,\kappa}
+ \le\frac{(\kappa-1)^2}{4\kappa n}.
+\]
+\end{lemma}
+\begin{proof}
+Write $p=z/\sum z_t$, $z_t\in[1,\kappa]$. Holding all coordinates but
+one fixed, the quantity $\sum p_t^2=(z^2+A)/(z+B)^2$ has derivative
+$2(Bz-A)/(z+B)^3$, where $A,B>0$ are the sum of squares and sum of the
+other coordinates. The maximum on the interval occurs at an endpoint.
+Successively replacing each coordinate by its maximizing endpoint
+shows that some vertex of the box maximizes the objective.
+If exactly $k$ entries equal $\kappa$ and the remainder equal one,
+subtracting $1/n$ from the squared norm gives the displayed rational
+function. Its derivative with respect to continuous $k$ has the sign
+of $n-(\kappa+1)k$. The integer maximum must be at the floor or ceiling
+of that maximizer. The continuous maximum gives the stated upper bound.
+For $\kappa=1$ only the uniform probability vector is admissible.
+\end{proof}
+
+Every admissible $m\times n$ row matrix $A$ therefore satisfies
+\[
+ \|AP\|_F^2\le mB_{n,\kappa},\qquad
+ \#\{s_j(A|_V)\ge\tau\}\le mB_{n,\kappa}/\tau^2,
+ \qquad
+ s_{\min}(A|_V)^2\le mB_{n,\kappa}/(n-1).
+\]
+Here the smallest singular value includes zeros in the $n-1$
+dimensional domain.
+
+\begin{proposition}[Exact tight-frame attainment]\label{prop:complete-frame-II}
+Fix $\kappa>1$ and an integer optimizer $k$ in
+Lemma~\ref{lem:row-budget-II}. Use one row for each $k$-element subset
+$S$ of $\{1,\ldots,n\}$, with
+\[
+ p^{(S)}_t=\frac{1+(\kappa-1)\mathbf1_{t\in S}}{n+k(\kappa-1)} .
+\]
+Then, at $m=\binom nk$ (and at every positive integer multiple by
+repeating the design),
+\[
+ (AP)^\top AP=\frac{mB_{n,\kappa}}{n-1}P.
+\]
+Thus the smallest-singular-value upper bound is attained exactly.
+\end{proposition}
+\begin{proof}
+The centered row equals
+$(\kappa-1)(\mathbf1_S-(k/n)\mathbf1)/(n+k(\kappa-1))$.
+The Gram sum over all subsets is invariant under every coordinate
+permutation, so is a linear combination of the identity and
+$\mathbf1\mathbf1^\top$. It annihilates $\mathbf1$ and has trace
+$mB_{n,\kappa}$. These facts determine the claimed Gram matrix.
+All rows are actual softmax rows: take public keys $e_t$ in dimension
+$n$ and queries whose scaled logits are $\log\kappa$ on $S$ and zero
+outside. No uniform query-norm bound independent of $n$ is asserted.
+\end{proof}
+
+This can require many rows. An economical alternative for $n=2^j$
+uses the $m=n-1$ nonconstant rows of the Sylvester Hadamard matrix.
+Writing $\alpha=(\kappa-1)/(\kappa+1)$, the probabilities
+$p_{it}=(1+\alpha h_{it})/n$ give mutually orthogonal centered rows
+of norm $\alpha/\sqrt n$. Their inverse norm is $\sqrt n/\alpha$,
+within the factor $(\kappa+1)/(2\sqrt\kappa)$ of the universal
+continuous-budget lower bound at $m=n-1$. This is a sharp-order
+economical design, not an assertion of exact optimality for every
+$n,m,\kappa$.
+
+\subsection{An exact no-adaptivity law for full-ball deterministic recovery}
+
+For a fixed admissible row class $\mathcal P_\kappa$ define
+\[
+ \sigma_*=
+ \max_{A:\ {\rm rows}(A)\subset\mathcal P_\kappa}
+ s_{\min}(A|_V).
+\]
+The maximum exists by compactness and continuity. An additional fixed
+constraint on the allowable rows may be imposed by replacing the row
+class with a compact nonempty subclass; all same-class comparisons below
+then use that smaller $\sigma_*$. In particular $\sigma_*$ is not
+automatically attained by a low-dimensional fixed-key dictionary.
+
+\begin{theorem}[Exact deterministic adaptive minimax error]
+\label{thm:adaptive-minimax-II}
+For arbitrary feedback and arbitrary decoder, the optimal worst-case
+Euclidean recovery error on the full unit ball of $V$, with joint read
+noise of radius $\eta$, equals
+\[
+ \boxed{
+ E_*(\eta)=
+ \begin{cases}
+ \min\{1,\eta/\sigma_*\},&\sigma_*>0,\\
+ 1,&\sigma_*=0.
+ \end{cases}}
+\]
+In particular $m<n-1$ makes noiseless exact recovery impossible;
+and if $\kappa>1$ and $m>0$ then
+\[
+ E_*(\eta)\ge \min\left\{1,\eta
+ \sqrt{\frac{n-1}{mB_{n,\kappa}}}\right\}.
+\]
+The latter bound is attained at the complete-frame budgets of
+Proposition~\ref{prop:complete-frame-II}.
+\end{theorem}
+\begin{proof}
+Fix any deterministic adaptive controller. Follow its zero-transcript
+branch, obtaining the fixed matrix $A_0$ with rows $p_i(0,\ldots,0)^\top$.
+Let $v\in V$ be a unit direction minimizing $\|A_0v\|$ and denote this
+minimum by $s\le\sigma_*$. If $s>0$, take
+$t=\min(1,\eta/s)$; if $s=0$ take $t=1$. On each of the two archives
+$x=\pm tv$ choose the respective noise vector $e=-A_0x$. Its norm is
+at most $\eta$. By induction on the reads, the observed transcript is
+zero: on each zero prefix the controller uses exactly the chosen
+row of $A_0$, and the noise cancels its output. A common reconstruction
+must err by at least $t$ on one of the two antipodal inputs. This
+works without continuity of the controller or decoder.
+
+Conversely choose an optimal fixed matrix $A_*$ of smallest singular
+value $\sigma_*>0$. Apply the pseudoinverse of its restriction to $V$,
+then project orthogonally onto the unit ball of $V$. Metric projection
+does not increase distance to any point of that ball. The recovery error
+is at most $\eta/\sigma_*$. The zero decoder has worst error one.
+If $\sigma_*=0$, the same zero-branch argument gives lower bound one
+even at zero noise, attained by the zero decoder. The row-budget estimate
+and the tight frame finish the proof.
+\end{proof}
+
+The exact minimax law says there is no gain from deterministic feedback
+on this symmetric full-ball task with the same row constraints, noise
+norm and output count. It does \emph{not} say that every matrix has the
+optimal spectrum or that a row-budget bound is attained for arbitrary
+$m$. The finite frame-design problem remains in $\sigma_*$.
+
+\paragraph{Randomized policies.}
+The zero-branch witness may depend on the realized random coins.
+It therefore proves a pathwise guarantee obstruction but not, by itself,
+the same lower bound against an adversary selecting its input before
+private coins are sampled. A separate noiseless expected-square-error
+bound is elementary. On the uniform sphere of $V$ (dimension $d=n-1$),
+any measurable deterministic adaptive linear information rule of $m<d$
+reads has average squared recovery error at least $1-m/d$. To see this,
+each linearly new linear measurement can be orthogonalized against
+previous measurements, yielding one new unit direction in the remaining
+orthogonal subspace; giving the algorithm extra orthogonal measurements
+if a row is redundant can only help. Conditional on the previous
+independent measurements, the unobserved residual is uniform on a
+sphere in that remaining subspace. Its conditional mean is zero,
+and one further unit measurement removes in expectation exactly its
+squared radius divided by the remaining dimension. Induction gives
+expected residual squared radius $(d-m)/d$, a lower bound for every
+reconstruction by the conditional-mean identity. Averaging over private
+coins independent of the sphere preserves the bound and hence gives
+a worst-input expected squared error at least $(1-m/d)_+$.
+This classical sphere argument is not the exact noisy randomized
+minimax classification.
+
+\subsection{Clean Lipschitz inverse and a sharper fixed-read noise law}
+
+\begin{theorem}[Local inverse price under arbitrary continuous feedback]
+\label{thm:adaptive-lip-II}
+Assume the row controllers are continuous at their zero prefixes.
+If the decoder recovers every point of the unit ball of $V$ from the
+clean transcript and is $K$-Lipschitz for the Euclidean transcript norm,
+then
+\[
+ K\ge 1/s_{\min}(A_0|_V)\ge 1/\sigma_*
+ \ge\sqrt{\frac{n-1}{mB_{n,\kappa}}}.
+\]
+Zero smallest singular value means that no finite $K$ is possible.
+The optimal fixed full-rank matrix attains $1/\sigma_*$.
+\end{theorem}
+\begin{proof}
+Let $Y(x)$ be the clean transcript. By induction, as $x\to0$ in $V$,
+$Y_i(x)=p_i(0)^\top x+o(\|x\|)$, since each previous read tends to
+zero and the row error tends to zero. Thus $Y(x)=A_0x+o(\|x\|)$.
+No derivative of the feedback function is required. Exact recovery
+and Lipschitzness give
+$t\le K\|Y(tv)-Y(0)\|$ for each unit $v$ and small positive $t$.
+Divide by $t$ and pass to the limit. Minimize over $v$.
+The pseudoinverse of the optimal matrix realizes the inverse
+constant. The zero-branch noisy minimax theorem did not need the
+continuity hypothesis; this local derivative proof does.
+\end{proof}
+
+For a fixed linear matrix with $s=s_{\min}(A|_V)>0$, the complete
+minimax error with a prescribed $K$-Lipschitz decoder is also explicit:
+\[
+ E_K(\eta)=1-\min\{1,Ks\}(1-\eta/s)_+.
+\]
+Indeed the noise-collision lower bound gives $\min(1,\eta/s)$; for
+$\eta<s$, the two unit antipodes in a minimum singular direction can
+be perturbed towards one another to transcript separation
+$2(s-\eta)$. Their reconstruction errors satisfy
+$E\ge1-K(s-\eta)$. Conversely use the pseudoinverse scaled by
+$\min(1,Ks)$ and project onto the unit ball, or use zero when
+$\eta\ge s$. The triangle inequality gives exactly the displayed
+combined bound. This last formula is for fixed reads; its
+extension to arbitrary Lipschitz approximate decoders with
+discontinuous adaptive feedback is not claimed.
+
+\subsection{A key-geometry and query-covariance refinement}
+
+For a fixed public key matrix $K_0\in\mathbb R^{n\times a}$ and
+zero-branch queries $q_i\in\mathbb R^a$, let scores be
+$K_0q_i/\sqrt a$ and define $c_\kappa=\kappa/(\kappa+n-1)$.
+The softmax derivative is
+$J(p)=\operatorname{diag}(p)-pp^\top$. It is positive semidefinite,
+annihilates $\mathbf1$, and is bounded as a quadratic form by
+$\operatorname{diag}(p)\preceq c_\kappa I$ when the score range is
+at most $\log\kappa$. The same score-range bound holds on every
+segment between admitted logits, including between an admitted
+logit and zero. Integrating the derivative gives
+\[
+ \|AP\|_F^2\le
+ \frac{c_\kappa^2}{a}\operatorname{tr}
+ \left(K_0^\top P K_0\sum_i q_iq_i^\top\right).
+\]
+Cap this further by $mB_{n,\kappa}$ and apply the same minimum
+singular-value and noise bounds.
+
+A centered covariance version follows from the pair-distance identity.
+Let $C_m=I-\mathbf1\mathbf1^\top/m$, $\bar q=m^{-1}\sum_iq_i$.
+Then
+\[
+ \|C_m A\|_F^2
+ \le\frac{c_\kappa^2}{a}\operatorname{tr}\left(
+ K_0^\top P K_0\sum_i(q_i-\bar q)(q_i-\bar q)^\top\right).
+\]
+Indeed $\|p_i-p_j\|\le c_\kappa\|PK_0(q_i-q_j)\|/\sqrt a$ by the
+segment argument; sum squared pair distances and divide by $2m$.
+For $n\ge3$ reserve the average-output direction: on the subspace
+$V\cap\ker(\mathbf1^\top A)$, of dimension at least $n-2$, one has
+$Av=C_mAv$. Hence the square of $s_{\min}(A|_V)$ is also at most the
+last displayed budget divided by $n-2$. If the keys can move along
+the zero branch, the per-row bound with its own $K_i,q_i$ still
+holds, but a common-key covariance formula requires the fixed
+dictionary assumption. No exact matrix-rank restriction follows
+from the first-order key rank alone: softmax is nonlinear.
+
+\subsection{Direct content-dependent keys: exact local boundary}
+
+Actual attention keys may depend on the same content as the values.
+Consider the more general read interface
+$y_i=p_i(x,y_{<i})^\top x+e_i$, with arbitrary cross-coupled keys
+and queries, and positive row-stochastic weights. At any constant
+archive $x_0=c\mathbf1$ its clean transcript is identically $c$.
+Let $A_c$ be the matrix of rows evaluated at this archive and
+that base transcript.
+
+\begin{proposition}[Constant-archive derivative]\label{prop:constant-II}
+If each row is continuous at $(c\mathbf1,c\mathbf1_{i-1})$, then
+the clean transcript has derivative $D Y(x_0)=A_c$.
+Consequently on the affine slice $x_0+V$ the same local inverse
+conditioning lower bound holds with $A_c|_V$; in particular if
+all its rows satisfy the bounded-logit condition, the row-budget
+lower bound applies. This is true regardless of how keys depend
+on all of the values and how queries depend on preceding reads.
+\end{proposition}
+\begin{proof}
+Row stochasticity cancels the baseline exactly:
+$Y_i(x_0+u)-c=p_i(x_0+u,Y_{<i}(x_0+u))^\top u$.
+Continuity and induction give $(A_cu)_i+o(\|u\|)$. Any derivative
+of the attention probabilities disappears from the first-order
+output because their sum is identically one. Apply the inverse
+argument of Theorem~\ref{thm:adaptive-lip-II} to this affine slice.
+\end{proof}
+
+The global zero-branch exact minimax theorem does not transfer to
+direct content dependence: along a fixed observed transcript the
+row may still know information about $x$. But a small-radius
+adversarial obstruction survives. Choose a unit minimizing direction
+$v\in V$ for $A_c$, write $s=\|A_cv\|$, and prescribe the constant
+observed transcript $c$. For archives $c\mathbf1\pm tv$ choose
+noise to cancel each read along this prescribed transcript. By continuity,
+its joint norm is at most $ts+o(t)$. If
+$\|p_i(c\mathbf1+u,c\mathbf1_{i-1})-p_i(c\mathbf1,c\mathbf1_{i-1})\|
+\le L_i\|u\|$ along that branch, it is at most
+$ts+t^2(\sum_iL_i^2)^{1/2}$. Thus whenever this latter bound does not
+exceed $\eta$, a decoder must err by at least $t$ on one archive.
+In particular for $s>0$ the local noise-error ratio has
+$\liminf_{\eta\downarrow0} E(\eta)/\eta\ge1/s$ on any fixed
+neighborhood of $x_0$. For $s=0$ and positive aggregate Lipschitz
+constant, the bound instead gives an order $\sqrt\eta$ obstruction
+within that neighborhood. This does not assert a global exact
+formula for general content-dependent weights.
+
+A concrete obstruction is tied local keys $k_i=\psi(x_i)$ with no
+position marks or non-permutation-equivariant access. At a constant
+archive every key is equal, so every attention row is uniform regardless
+of the query; the derivative vanishes on $V$. If the entire read controller
+uses only symmetric read responses and no token-address side channel,
+permuting the archive leaves every transcript unchanged by induction,
+even with arbitrary shared nonlinear $\psi$. Labeled archive recovery
+is then impossible regardless of the query count. For example the
+smooth score rule $p_i(x)\propto e^{\beta x_i}$, $x\in V$, has
+$\sum_i p_i(x)x_i=\beta\|x\|^2/n+O(\|x\|^3)$ near zero. The
+first-order collapse is real, though higher-order outputs can carry
+permutation-invariant information.
+
+In contrast, a controller allowed to inspect the unknown archive
+directly can encode information in its row choice. Even the map
+$p(x)=\mathbf1/n+\lambda x/\|x\|$ for $x\ne0$,
+with $\lambda=(\kappa-1)/(n(\kappa+1))$, is admissible and emits
+$\lambda\|x\|$ on $V$, illustrating extra nonlinear content access
+and discontinuity at zero. This is not a full-archive reconstruction
+example; it demonstrates why fixed-row linear arguments cannot
+simply be transplanted to arbitrary direct key access.
+
+\subsection{An honest sparse escape at equal read budgets}
+
+The full-ball requirement is indispensable. For $n=2^j$ consider
+only the centered unit spikes $x_t=e_t-\mathbf1/n$, $t=1,\ldots,n$.
+Take $j$ fixed balanced rows whose high sets are the one-bits of
+each binary label. With $\alpha=(\kappa-1)/(\kappa+1)$, each exact
+response is $\pm\alpha/n$. The $j$-bit label is recovered under
+joint Euclidean read noise $\eta<\alpha/n$ by thresholding every
+response. An adaptive halving search with the same $j$ rows on each
+branch has the same guarantee: place high logit on half the
+remaining labels, low logit everywhere else; the high-low
+separation $(\kappa-1)/(n+|S|(\kappa-1))$ is at least $2\alpha/n$
+since $|S|\le n/2$. Thus both adaptive and nonadaptive procedures
+escape the $n-1$ full-ball rank barrier using the very same
+bounded-logit, output-count and noise conventions. This is a
+domain separation, not an adaptive-over-nonadaptive separation.
+
+With unbounded exact read precision, even one fixed row can
+distinguish the finite spike family. The optimal minimum spacing
+between its $n$ possible outputs is
+\[
+ \Delta_{\rm one}
+ =\frac{2(\kappa-1)}{n(n-1)(\kappa+1)}.
+\]
+Indeed sort its probabilities and let their minimum gap be $\Delta$.
+Then $p_n\ge p_1+(n-1)\Delta$ and $p_n\le\kappa p_1$, giving
+$p_1\ge(n-1)\Delta/(\kappa-1)$. Summing the arithmetic progression
+lower bound yields $\Delta\le\Delta_{\rm one}$. Equality is realized
+by an actual arithmetic progression of probabilities from $p_1$
+to $\kappa p_1$. Exact support recovery is possible under scalar
+noise smaller than half this spacing; at half the spacing the
+two closest outputs have overlapping noise intervals.
+This explicitly charges the much higher precision of one-read
+recovery instead of calling a noiseless real number one bit.
+The examples have known spike magnitude; unknown amplitudes or
+other sparse priors require their own support and amplitude analysis.
+
+\begin{theorem}[A genuine adaptive separation with prefix-probe locality]\label{thm:prefix-adaptive}
+On the centered spike family $x_t=e_t-\mathbf1/n$, restrict admissible probes to the $n-1$ rows that place logit $\log\kappa$ on a prefix $\{1,\ldots,k\}$, $1\le k<n$, and logit zero on its complement. For $\kappa>1$ and joint noise
+\[
+ \eta<\frac{\kappa-1}{2[n+(n-1)(\kappa-1)]},
+\]
+the minimal number of adaptive deterministic reads for support recovery is $\lceil\log_2 n\rceil$. The minimal number of nonadaptive reads is exactly $n-1$.
+\end{theorem}
+\begin{proof}
+A row's exact output has two known levels, according to $t\le k$ or $t>k$, separated by $(\kappa-1)/(n+k(\kappa-1))$. The displayed bound ensures a midpoint comparison is correct for each noisy read since $|e_i|\le\eta$. Adaptive prefix thresholds implement ordinary binary search, and without noise even an adaptive $m$-probe decision tree has at most $2^m$ leaves on the spike family. A fixed set of $m$ prefix thresholds partitions the ordered labels into at most $m+1$ intervals on which all responses are identical. Exact identification needs $m\ge n-1$, and testing all consecutive thresholds attains this, including under the stated noise bound. All rows are finite softmax rows realized by one-hot public keys, with the same admitted prefix row family in both comparisons.
+\end{proof}
+The restriction matters: with unrestricted bounded-logit rows, balanced binary label codes already recover the spikes nonadaptively with $\lceil\log_2 n\rceil$ reads. The adaptive example is therefore not a general superiority claim. The binary selection policy may be discontinuous on arbitrary unphysical transcripts; robustness on the admitted separated intervals is guaranteed. For a continuous implementation allowing general logits off admitted transcripts, interpolate the finitely many constant query choices across the positive gaps between transcript regions. This gives some finite Lipschitz controller, not an upper bound uniform in $n$ for a prescribed gain $\Lambda$. For the full-ball negative results, allowing arbitrary controller gain is already covered; a fixed attaining design uses constant query maps and hence satisfies every nonnegative Lipschitz budget where that design is admissible.

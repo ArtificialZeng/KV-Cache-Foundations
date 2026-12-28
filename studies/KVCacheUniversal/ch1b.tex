@@ -1,0 +1,56 @@
+\subsection{Gaussian noise: an exact adaptive versus fixed-design theorem}
+\label{sec:gaussian-adaptive}
+The adversarial transcript theorem and local inverse statements above are worst-case. We now allow randomized read policies and independent Gaussian noise, and obtain an exact comparison for every finite head budget, not only at tight-frame cardinalities. The classical phenomenon that adaptive linear information need not help for Gaussian linear problems is prior work (Traub--Wasilkowski--Wo\'zniakowski, Wasilkowski, Kadane--Wasilkowski--Wo\'zniakowski; see \cite{traub,kadane,adaptive}). The additional task here is to solve the attention-constrained measurement budget and identify exact attaining designs.
+
+Assume $\sigma>0$. Let $V=\mathbf1^\perp\subset\mathbb R^n$, let $d_0=n-1$, and let $X$ be a Gaussian on $V$ with positive definite covariance $\Sigma$ (in an orthonormal basis of $V$). Conditional on an independent seed $R$, the $i$-th probe takes a row $p_i=p_i(R,Y_{<i})$ from a prescribed nonempty compact set of admissible probability vectors $\mathcal P_i$ and observes
+\[
+ Y_i=\langle a_i,X\rangle+\xi_i,\qquad a_i=Pp_i,\quad
+ P=I-\mathbf1\mathbf1^\top/n,\qquad
+ \xi_i\stackrel{\mathrm{iid}}{\sim}N(0,\sigma^2).
+\]
+The seed is revealed to the decoder. The fixed admissible row sets may impose key dimension, query restrictions and logit-ratio constraints; constant choices from each set are allowable policies. The noise is additive on the scalar readout, not on the stored archive. Any computation on past reads, including nonlinear MLPs, is an arbitrary measurable controller; there is no extra $X$-dependent observation. If the row sets depend on $X$ this is a different model.
+
+\begin{theorem}[Exact Gaussian adaptive design reduction]\label{thm:bayes}
+Given a complete transcript $(r,y)$, the posterior covariance on $V$ is
+\[
+ C(r,y)=\left(\Sigma^{-1}+\sigma^{-2}
+ \sum_{i=1}^M a_i(r,y_{<i})a_i(r,y_{<i})^\top\right)^{-1}.
+\]
+The optimal expected squared-error risk over \emph{all} admissible adaptive and independently randomized policies and all decoders equals
+\[
+ \min_{p_i\in\mathcal P_i}
+ \operatorname{tr}\left(\Sigma^{-1}+\sigma^{-2}
+ \sum_{i=1}^M (Pp_i)(Pp_i)^\top\right)^{-1}.
+\]
+The optimal mutual information $I(X;Y,R)$ in nats is likewise the maximum, over fixed admissible row lists, of
+\[
+ \tfrac12\log\det\left(I_V+\sigma^{-2}\Sigma^{1/2}
+ \sum_{i=1}^M a_ia_i^\top\Sigma^{1/2}\right).
+\]
+In particular adaptation to previous read values does not improve the optimal Gaussian risk or information in this interface, for any finite budget or choice of fixed row sets.
+\end{theorem}
+\begin{proof}
+Condition on $R=r$. The conditional likelihood at a fixed transcript is the product of the Gaussian conditional densities of $Y_i$ given $X$ and $Y_{<i}=y_{<i}$. In this product the coefficients $a_i(r,y_{<i})$ are \emph{fixed by the transcript}, even though they were chosen adaptively. Multiplying the likelihood by the Gaussian prior and completing the square gives the asserted covariance and a posterior mean (not generally a linear function of the entire transcript). Conditional expectation is the unique mean-square optimal decoder up to null sets; its risk is $\mathbb E\operatorname{tr} C(R,Y)$. Each realized row list belongs to the product of row sets, so its posterior trace is at least the fixed-design minimum. Conversely the product sets are compact and the inverse is continuous, since the precision is positive definite. Select a minimizing fixed list and its Gaussian posterior decoder; the covariance is then deterministic and the lower bound attained.
+
+Since $R$ is independent of $X$, $I(X;Y,R)=h(X)-h(X\mid Y,R)$, where conditional entropy is the expectation of the Gaussian posterior entropy and depends only on its covariance. Subtract the two Gaussian log determinants. Each realized list gives a log determinant no greater than the maximum over fixed lists. A maximizing fixed list attains it. Randomization cannot improve either criterion. No differentiability or Lipschitz assumption on the adaptive controller is needed.
+\end{proof}
+
+The statement is about two separately optimized criteria; their respective optimizing lists need not coincide for anisotropic priors. If admissibility also imposes an inter-round resource constraint, the same argument applies whenever every realized row list is itself feasible as a fixed plan. This is not true of arbitrary stopping rules with expected measurement costs.
+
+\begin{corollary}[Closed-form bounded-logit Gaussian read law]\label{cor:gaussian}
+For $\Sigma=s^2 I_V$, $\sigma>0$, and $\mathcal P_i$ with ratio at most $\kappa$ (in the ordinary positive simplex), write $B=B_{n,\kappa}$ for Lemma~\ref{lem:row-budget-II}'s exact centered-row energy maximum. Then
+\[
+ \operatorname{MMSE}\ge
+ \frac{d_0s^2}{1+s^2 MB/(d_0\sigma^2)},\qquad
+ I(X;Y,R)\le \frac{d_0}{2}\log\!\left(1+\frac{s^2MB}{d_0\sigma^2}\right).
+\]
+If all ratio-admissible rows can be realized and $M$ is the all-$k$-subsets tight-frame cardinality (where $k$ maximizes $B_n$), or a multiple of it, both bounds are equalities. The same equalities hold whenever an admissible fixed row list achieves $\sum_i a_i a_i^\top=(MB/d_0)I_V$. At $\kappa=1$ the read is uninformative.
+\end{corollary}
+\begin{proof}
+The eigenvalues $\lambda_j\ge0$ of the aggregate Gram matrix sum to at most $MB$, pathwise. On this list the posterior trace is $\sum_{j=1}^{d_0}(s^{-2}+\lambda_j/\sigma^2)^{-1}$. Convexity and monotonicity give the lower bound (integrating does not change it). The prior-normalized log determinant is $\sum_{j=1}^{d_0}\log(1+s^2\lambda_j/\sigma^2)$, bounded by concavity and monotonicity. An isotropic maximal-energy list attains both. The tight frame follows by all $k$-subsets of high probabilities among $n$ positions; their centered Gram is invariant under all permutations and has trace $MB$. Each chosen row is a fixed softmax read with public one-hot keys and finite logits (absorbing score scaling).
+\end{proof}
+
+For constant $\kappa>1$ and large $n$, $B_{n,\kappa}$ is asymptotic to $(\kappa-1)^2/(4\kappa n)$. Thus improving the per-coordinate squared error by a constant factor from the isotropic prior requires order $n^2\sigma^2/s^2$ probes at fixed logit ratio, not merely $n$. Equivalently if the signal has unit expected total energy ($s^2=1/d_0$), the corresponding order is $n^3\sigma^2$. These statements assume \emph{fixed read noise per probe}; decreasing the noise as $M$ increases changes the scaling. Adversarial joint noise and iid noise differ. With finite $r$-dimensional target subspaces, restrict the row vectors to the target subspace and replace $d_0$ by $r$ (a tight frame on that subspace may not be available).
+
+\paragraph{Necessary classical countermodel.}
+If the prior is supported on one unknown sparse coordinate, or if queries can directly inspect the unknown keys instead of only measuring the values, the conditional posterior is no longer the fixed-design Gaussian above. The result does not claim absence of all adaptive query advantages, or apply Gaussian risk to arbitrary language-model inputs. If nonlinear states preserve extra $X$-dependent memory, that is an extra observation channel, not free adaptivity. When a key depends on $X$, the likelihood coefficients need not be fixed by the transcript, so the Gaussian posterior formula is not justified even with Gaussian noise.

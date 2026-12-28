@@ -1,0 +1,265 @@
+\section{Reachable multilayer KV geometry: dimension versus behavior}
+\label{sec:reachable-kv}
+
+\paragraph{The reachable map.}
+Fix the parameters, positional rules, depth $L$, and prefix length $T$ of a
+deterministic causal decoder. Let $D$ be residual width and let $U$ be an
+open set of continuous input embeddings in $\mathbb R^{TD}$.
+The conventional full cache is a deterministic map
+\[
+ \Phi:U\longrightarrow\mathbb R^{M},\qquad
+ M=T\sum_{\ell=1}^L m_\ell,\quad
+ m_\ell=\dim K_\ell+\dim V_\ell ,
+\]
+where all stored heads are counted exactly once and positions are fixed.
+Different layers share the same input variables; independently specifying
+their KV arrays does not in general specify a reachable prefix. If the
+allowed prefixes are embedded in a smooth $d$-dimensional parameter
+manifold, replace $TD$ by $d$. Continuous inputs are an explicit
+mathematical interface (e.g. soft prompts), not an assertion that a
+finite vocabulary contains an open set. For a fixed finite vocabulary
+of size $v$, there are at most $v^T$ prefixes; the reachable set is
+finite and has topological dimension zero.
+
+At points of differentiability, the differential of the actual
+multilayer computation has rank at most
+\[
+ r_*\le \min\{TD,M\}.
+\]
+A $C^1$ prefix-to-cache map on an open domain has image of Hausdorff
+dimension at most $TD$: exhaust the domain by countably many compact
+subsets of coordinate neighborhoods where the derivative is bounded,
+and use the Lipschitz image dimension bound on each. The same holds for
+locally Lipschitz architectures (ordinary affine, residual, softmax,
+ReLU, and positive-epsilon normalization operations). Thus even
+when $M=2LTD$, the cache cannot have $2LTD$ independent continuous input
+degrees of freedom. Storing input embeddings and recomputing the
+decoder gives an exact $TD$-real upper bound, with a potentially
+substantial recomputation cost. A finite-token prefix can simply be
+stored using $T\lceil\log_2 v\rceil$ bits, also with recomputation.
+These are not practical latency guarantees.
+
+For isolated passive head observables, a different coordinate envelope removes the independent common-key translations. For head $j$ with $a_j$ key and $b_j$ value coordinates per token, represent its gauge-fixed state by $(k_{2,j}-k_{1,j},\ldots,k_{T,j}-k_{1,j},v_{1,j},\ldots,v_{T,j})$. This is a linear map of raw KV coordinates. Composing with the same locally Lipschitz reachable map gives the bound
+\[
+ \dim_H(\mathrm{im}\,\Phi_{\rm passive})\le
+ \min\left\{T d_{\rm in},\ \sum_j[(T-1)a_j+T b_j]\right\}.
+\]
+Here $d_{\rm in}$ counts independently varying input embedding coordinates per position; if instead a $d_{\rm in}$-dimensional manifold parametrizes a token, use local charts. The equation is an upper envelope for a specific passive coordinate representative, not an assertion that every query-accessible behavioral quotient is a smooth manifold. With independent coordinate-block projections and unconstrained free query probes, the gauge-fixed coordinate rank is attained when the input width supports all the unconstrained blocks, by the same disjoint-block construction below. With a known external reference, current-token keys, or active append probes, common-key translations need not be invisible; the raw envelope, rather than this passive quotient, then applies. The strict inequality between input degrees of freedom and raw KV ambient dimension forces redundancy in the sense of image dimension; it does not force any particular late projection to be injective on that image nor a cheap online factorization.
+
+\paragraph{Raw dimension lower bounds.}
+Suppose $\Phi$ is $C^1$ in a neighborhood of $x_0$ and
+$\operatorname{rank} D\Phi(x_0)=r$. Consider exact raw factorization
+$\Phi=D_c\circ E_c$, where the complete prefix-dependent retained
+state $E_c(x)$ belongs to $\mathbb R^s$. We use different notation
+$D_c$ for the decoder to avoid confusing it with residual width.
+
+\textbf{Theorem IV-A.1 (local reachable-state dimension).}
+If $E_c$ is continuous then $s\ge r$, even if $D_c$ is arbitrary.
+If $D_c$ is locally Lipschitz then also $s\ge r$, even if $E_c$ is
+arbitrary, provided the decoder is locally Lipschitz on an open
+ambient domain containing its states (or on the state subset itself).
+The same conclusion holds when $D_c$ is definable in an o-minimal
+structure, using the standard dimension theorem for definable images.
+
+\emph{Proof.}
+Choose an invertible $r\times r$ derivative minor, hold the other
+input coordinates fixed, and project to the corresponding $r$ output
+coordinates. The inverse function theorem gives an open $r$-dimensional
+patch on which $\Phi$ is injective. On this patch $E_c$ must be injective,
+since equality of encodings implies equality of raw caches.
+If $s<r$, pad $E_c$ with zeros to $\mathbb R^r$. Brouwer invariance of
+domain would make its image open, whereas its image lies in a proper
+linear subspace. This proves the first assertion. The patch has
+Hausdorff dimension at least $r$ because its coordinate projection
+contains an open set; a countable locally Lipschitz covering of
+the decoder domain yields dimension at most $s$ for its image.
+For definability, use $\dim D_c(S)\le \dim S\le s$ on the
+definable domain (or take the whole decoder domain), and the image
+contains a subset with an $r$-coordinate projection containing an
+open set. $\square$
+
+Continuity of the decoder \emph{alone} is not sufficient, as a
+Peano map surjects from an interval onto a square. Arbitrary infinite-
+precision real encodings admit set-theoretic injections between
+any two positive finite dimensions; real coordinate counts without
+regularity, cardinality or a numerical precision model are not
+information bounds. Conversely, the first assertion requires only a
+continuous encoder, not a continuous decoder. For a locally
+bi-Lipschitz patch $x\in B_r(R)$ with
+$\|\Phi(x)-\Phi(y)\|\ge c\|x-y\|$, Borsuk--Ulam applied to
+$E_c$ on its boundary sphere gives, for $s<r$, two antipodal points
+with identical state. Their raw caches differ by at least $2cR$;
+any deterministic decoder therefore has worst-case error at least
+$cR$. This also proves a robust continuous-encoder statement rather
+than a mere differential necessary condition.
+
+\paragraph{Exact attainment by a shared-width residual architecture.}
+Let $m=\sum_\ell m_\ell\le D$. Use $L$ standard causal softmax
+attention blocks, zero attention output matrices and zero FFN output
+matrices, so the residual stream remains $h_t=x_t$. In layer $\ell$,
+take the stacked key/value projection to be a coordinate selection
+$P_\ell$ on a disjoint block of $m_\ell$ coordinates. Then the actual
+cache is precisely the concatenation of these selections. Its
+differential has rank $Tm$; if $m>D$, distribute coordinate
+selections so all $D$ coordinates occur, and attain $TD$. This is
+one legal weight assignment, not a claim about trained weights or
+about unused outputs. With head constraints, choose compatible block
+sizes and pad unused coordinates. In a normalization-free block one
+may instead cyclically permute coordinates using tokenwise linear
+residual updates (a two-branch ReLU FFN represents every linear map
+using $z=\mathrm{ReLU}(z)-\mathrm{ReLU}(-z)$), allowing a shared
+selection to expose distinct layer views.
+
+The same raw-rank witness works with pre-RMSNorm and zero residual
+updates, provided the key/value maps read the normalized stream and
+there is no additional mandatory rank-losing normalization of the
+stored key. With unit gain, write
+\[
+ N_\epsilon(x)=x\big(\epsilon+\|x\|^2/D\big)^{-1/2},
+ \qquad \epsilon>0 .
+\]
+At every $x$ its derivative has tangential eigenvalue
+$(\epsilon+\|x\|^2/D)^{-1/2}$ and radial eigenvalue
+$\epsilon(\epsilon+\|x\|^2/D)^{-3/2}$, both positive.
+Hence the projected normalized coordinate map has the same maximal
+rank as before. Norm-free and positive-epsilon results are distinct
+from exact zero-epsilon RMSNorm, which loses radial scale, and
+LayerNorm, which is invariant under adding a constant vector
+regardless of epsilon. For zero-epsilon normalization, on an affine
+slice fixing one extra anchor coordinate to a nonzero constant,
+the normalized vector determines the input by taking coordinate
+ratios. LayerNorm with zero epsilon has both translation and scale
+gauge (outside constant inputs); two independent anchors can remove
+these gauges. Orthogonal position rotations on keys preserve rank.
+A subsequent headwise normalization may decrease it and cannot be
+ignored. These caveats prevent a raw cache count from silently
+becoming an architecture-independent dimension assertion.
+
+\paragraph{Operational separation on an actual causal decoder.}
+A raw cache may contain entirely invisible data: the zero-output
+construction above has maximal raw rank while the cache has no
+effect on its future attention outputs. Behavioral lower bounds
+must therefore be earned separately. Let the behavior map record
+outputs for every admissible continuation (or a finite list of
+probes). Equal exact states of a deterministic decoder with the same
+fixed parameters and continuation must imply equal behavior. Any
+extra prefix-dependent state, such as a last-token residual, must
+be counted in the encoder.
+
+\textbf{Theorem IV-A.2 (independent layers, genuinely reachable and
+observable).}
+For every $L,T,r\ge1$ there is a normalization-free causal residual
+softmax decoder of width $Lr+2$ with $L$ heads in total (one per layer)
+and prefix domain $[-1,1]^{TLr}$ such that its all-continuation
+behavior distinguishes every prefix parameter. Its deepest-only KV
+map depends on only $Tr$ data coordinates; exact behavior cannot
+factor continuously through fewer than $TLr$ real retained
+coordinates, even with arbitrary reconstruction.
+
+\emph{Proof.}
+At position $t=1,\ldots,T$ let the input stream be
+$(x_{t,1},\ldots,x_{t,L},k_t,q_t)$, with
+$x_{t,\ell}\in\mathbb R^r$, $k_t=t\log2$, $q_t=0$.
+In every layer let the scalar key read $k$ and the scalar query read $q$;
+the value projection in layer $\ell$ reads just block $\ell$.
+The attention output adds its value vector in block $\ell$ only.
+A zero FFN leaves everything else unchanged. In standard
+implementations requiring equal head dimensions, pad key/query
+with zeros and absorb the fixed dot-product scaling into the query
+projection. Neither position key/query coordinates nor block $\ell$
+are changed by any preceding layer. Thus all caches really are
+$\{k_t,x_{t,\ell}\}$, not arbitrary independent arrays detached
+from the residual dynamics.
+
+For each $j=0,\ldots,T-1$, append a single test token with all
+data blocks zero and $(k,q)=(0,j)$. Repeat independently from the
+same prefix. Before layer $\ell$, the current block $\ell$ is
+still zero, so its own current value is zero and its output is
+\[
+ o_{j,\ell}=\sum_{t=1}^T A_{jt}x_{t,\ell},\qquad
+ A_{jt}=\frac{2^{jt}}{1+\sum_{s=1}^T2^{js}}.
+\]
+No subsequent layer changes that block. The matrix $A$ is the
+Vandermonde matrix with distinct nodes $2,2^2,\ldots,2^T$ multiplied
+by a positive diagonal row-normalization matrix, hence invertible.
+Output logits may be the concatenation of all $L$ blocks and one
+fixed zero coordinate. Softmax probabilities with this anchor are
+also injective in the block logits because each logit equals the log
+ratio to the anchor probability. The finite list of continuation
+outputs is therefore injective on the full $TLr$-dimensional cube.
+Apply the continuous-encoder argument from Theorem IV-A.1 to its
+interior. $\square$
+
+The additional width two is fixed control information, not separate
+hidden streams per layer. The construction establishes a worst-case
+incompatibility with unconditional exact deepest-only replacement;
+it does not prevent a retrained smaller model from solving a
+different restricted task or computing by other means. It uses
+explicitly normalization-free blocks; the preceding normalized
+raw-rank proof should not be substituted as a normalized version
+of the operational witness. For a fixed finite input alphabet one
+can instantiate any finite grid of its data vectors and continuation
+queries, using an embedding table and fixed position keys; the
+continuous lower bound is for the soft-input domain.
+
+\paragraph{Finite bits and stability.}
+For a deterministic $B$-bit state encoder and uniform
+reconstruction error at most $\varepsilon$ in a metric $d$,
+any two targets with $d>2\varepsilon$ must use different states:
+thus
+\[
+ B\ge \log_2\mathcal P(\Phi(U),2\varepsilon),
+\]
+where $\mathcal P(Y,a)$ is the supremum size of a subset of $Y$
+whose mutual distances exceed $a$. The same count applies directly
+to a finite behavior map equipped with any specified output metric.
+For the operational example with logit metric $\ell^\infty$
+over all probes and blocks, define
+$c=\|A^{-1}\|_{\infty\to\infty}^{-1}>0$.
+For any two input arrays,
+$\|o(x)-o(y)\|_\infty\ge c\|x-y\|_\infty$.
+The grid of $J$ equally spaced values in $[-1,1]$, independently
+in all $TLr$ coordinates, then gives
+\[
+  B\ge TLr\log_2 J
+  \quad\text{if}\quad J\ge2,\ 
+  \varepsilon<c/(J-1).
+\]
+For zero error this is exact counting for a finite grid. For approximate
+error the strict inequality avoids the midpoint ambiguity. For
+probability outputs the log-ratio conversion has a finite
+Lipschitz constant on a compact set bounded away from zero; this
+changes $c$, not the finite-grid logic. The Vandermonde inverse may
+be very poorly conditioned as $T$ grows. Therefore the displayed
+finite-error lower bound is \emph{not} a uniform constant-error
+$\Omega(TLr)$ statement for arbitrary $T$, and the exact
+identifiability argument is not a cost lower bound for
+approximate inference.
+
+\paragraph{Prior-art firewall and actual novelty.}
+Haris--Onak, \emph{Compression Barriers for Autoregressive
+Transformers} (\url{https://arxiv.org/abs/2502.15955}, 2025),
+derive finite-space streaming-attention lower bounds from
+communication complexity, including the large embedding-dimension
+$\Omega(nd)$ regime and a different low-dimensional regime.
+The local factorization theorem above is elementary topology, not
+a claim to improve those uniform approximate bounds. Wang,
+\emph{How Much Cache Does Reasoning Need?}
+(\url{https://arxiv.org/abs/2604.17935}, 2026), studies
+locality-restricted shared-cache pointer chasing; the advertised
+product depth lower bound is conjectural while a max-form lower
+bound is proved. Neither statement is a proof of a universal
+multilayer reachable-state dimension. Architectural comparisons
+are different again: YOCO (\url{https://arxiv.org/abs/2405.05254}),
+cross-layer attention (\url{https://arxiv.org/abs/2405.12981}),
+and MLA (\url{https://arxiv.org/abs/2405.04434}) intentionally
+change the parameterized computation, and MHA2MLA
+(\url{https://arxiv.org/abs/2502.14837}) uses learned low-rank
+approximation. LastKV's public source
+(\url{https://github.com/Zefan-Cai/LastKV}) implements a particular
+reuse path rather than a promise to exactly simulate arbitrary
+full-cache decoder parameters. The contribution here is the
+explicit separation of ambient, reachable, and behavior-relevant
+cache geometry, with a concrete causal reachable witness for
+behavioral rank. It does not assert that a trained LastKV model
+has maximal rank or fails any benchmark.

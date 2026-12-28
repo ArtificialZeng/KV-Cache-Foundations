@@ -1,0 +1,70 @@
+\subsection{Depth channels with independent normalizers}\label{sec:depth-channels}
+Usami et al.\ \cite{usami} prove an exponential explicit-atom barrier for fusing independently normalized heads into one denominator. They explicitly distinguish shared KV positions retaining independent normalizers: their sum-of-logistic family itself uses two shared scalar positions in that interface. Haverbeck et al.\ \cite{haverbeck} instead approximate context measures by sparse reweightings, with risk controlled by spectral tails of response-profile covariance for query-aware compression and covariance trace for query-agnostic compression. Chang et al.\ \cite{xkv} exploit shared singular subspaces of actual layer-grouped cache tensors. Softmax-rank, score perturbation, and parameter-gauge results \cite{sv,js,gauge,brunner} are relevant antecedents. Our resource is distinct: fixed token identities, finite fixed query probes, shared key-feature width and number of layer groups, with no fusion of denominators or token eviction. Rank and tail are of target logit matrices, not hidden cache tensors or response-profile covariance. These are algebraic/metric statements for an abstract finite probe interface, not general learned transformer realizability.
+
+\subsubsection{The exact grouped-rank phase}
+Let layers $1,\ldots,L$ have $m_l$ probes over the same $n$ old positions. Target old-positive normalized distributions $P_l$ are row-stochastic; target old log normalizer $a_{li}$ is known. Define raw target $A_{lij}=\log P_{lij}+a_{li}$, so $\log\sum_j e^{A_{lij}}=a_{li}$. Equivalently the observable distribution $p_{li}$ on $n+1$ positions includes an uncompressed reference token with fixed logit zero: $p_{li}=\operatorname{softmax}(A_{li},0)$ with $p_{li,0}>0$. It uniquely determines $A_{lij}=\log(p_{li,j}/p_{li,0})$. A group $G$ of layers shares $K_G\in\mathbb R^{n\times d}$ and each layer has free probe queries $Q_l\in\mathbb R^{m_l\times d}$, producing $B_l=Q_l K_G^T$. The usual score scaling is absorbed into $Q_l$. Each probe retains its own softmax denominator and external reference; no mixture across groups, no additional query-dependent logit bias. Let $A_G$ be the vertical stack of $A_l$ for $l\in G$. Partition layers into at most $k$ nonempty groups $\mathcal P$.
+
+\begin{theorem}[Exact depth-channel realization]\label{thm:group-rank}
+All observable distributions match (equivalently all old distributions and old normalizers match) if and only if some partition $\mathcal P$ has $\operatorname{rank}A_G\le d$ for every $G$. Hence the minimum channel count is $\min\{|\mathcal P|:\max_G\operatorname{rank}A_G\le d\}$, infinite if a single layer violates the bound. Without a reference or numerical normalizer requirement, replace $A_l$ by $A_l H$ with $H=I-\mathbf1\mathbf1^\top/n$.
+\end{theorem}
+\begin{proof}
+For a fixed partition, dividing old probabilities by reference probability and taking logarithms yields $B_l=A_l$; stacking gives necessity. Conversely rank factorize each stack, slice query rows by layer, pad zeros to width $d$. Without reference, softmax equality holds precisely modulo row constants, so right-multiply by $H$ for necessity and factor the centered stack for sufficiency. The two rank tests differ by at most one per group because $A_G=A_GH+(A_G\mathbf1/n)\mathbf1^\top$.
+\end{proof}
+
+\subsubsection{Grouped tails and calibrated divergence bounds}
+For width $d\ge0$ define
+\[
+ E_{k,d}^2=\min_{|\mathcal P|\le k}\sum_{G\in\mathcal P}\sum_{j>d}\sigma_j(A_G)^2 .
+\]
+For fixed partition, Eckart--Young gives the minimum raw squared Frobenius logit error. Indeed any rank-$d$ candidate has row space $S$ of dimension at most $d$, so error is at least $\|A_G(I-P_S)\|_F^2$. In an eigenbasis of $A_G^\top A_G$, diagonal weights of $P_S$ lie in $[0,1]$ and sum to at most $d$. Top eigenspace and projected stack attain the largest captured energy. Sum over independent groups and minimize the finite partition set. This gives exact quadratic grouped error and $E_{k,d}=0$ precisely when Theorem~\ref{thm:group-rank} holds. For contiguous groups use interval cost $c(i,j)=\sum_{u>d}\sigma_u(A_{[i,j]})^2$, with recurrence $F(j,s)=\min_{0\le i<j}[F(i,s-1)+c(i+1,j)]$, $F(0,0)=0$, infeasible states $+\infty$. Arbitrary partitions admit the corresponding subset recurrence choosing a group containing the least remaining layer.
+
+\begin{theorem}[Normalizers and JS]\label{thm:group-js}
+Use natural-log JS, let $\mu=\min_{li,j}p_{li,j}>0$ including reference, and let $J_{k,d}$ be the infimum over all groupings and width-$d$ keys/queries of the sum of row-wise $JS(p_{li},q_{li})$. Then
+\[
+ \min\{\mu^2/32,\ \mu^2 E_{k,d}^2/[32(n+1)]\}
+ \le J_{k,d}\le E_{k,d}^2/8.
+\]
+\end{theorem}
+\begin{proof}
+Negative entropy has Hessian $\operatorname{diag}(1/u_i)\succeq I$ along the probability segment, so its midpoint Jensen gap satisfies $JS(p,q)\ge\|p-q\|_2^2/8$. If any candidate entry $q_j<\mu/2$, total JS exceeds $\mu^2/32$. Otherwise all secant slopes of logarithms are at most $2/\mu$. The log-ratio map subtracts the reference coordinate from every old coordinate; its operator norm is $\sqrt{n+1}$ because its matrix has Gram $I+\mathbf1\mathbf1^\top$. Thus $\|A_{li}-B_{li}\|_2^2\le4(n+1)\|p_{li}-q_{li}\|_2^2/\mu^2$. Sum and use the grouped quadratic optimum. For upper, concavity gives $JS(p,q)\le[KL(p\|q)+KL(q\|p)]/4$. Symmetric KL of the augmented softmax rows equals $(p-q)\cdot(A-B,0)$. The softmax Jacobian $\operatorname{diag}(v)-vv^\top$ has operator norm at most $1/2$ by Gershgorin (row absolute sums $2v_i(1-v_i)\le1/2$). Integrating along the score segment bounds the symmetric KL by $\|A-B\|_2^2/2$. Apply grouped truncated SVD and sum.
+\end{proof}
+
+For the unanchored old-only distributions, define $E^{\rm cent}_{k,d}$ using $A_GH$. With $\mu$ now the minimum target old probability, the same argument gives
+\[
+ \min\{\mu^2/32,\ \mu^2(E^{\rm cent}_{k,d})^2/32\}
+ \ \le J^{\rm cent}_{k,d}\le (E^{\rm cent}_{k,d})^2/8.
+\]
+Indeed if a proposed entry is below $\mu/2$, the gap bound applies. Otherwise $ (A-B)H=(\log p-\log q)H$ and centering is contractive, so $\|(A-B)H\|\le2\|p-q\|/\mu$. The upper uses the centered truncated-SVD stack and the same global softmax Hessian estimate. This is an observable row-offset quotient; it is not numerical normalizer preservation.
+
+Here each receiving layer has its own normalizer. The approximate optimum permits its \emph{numerical} normalizer to change. If old numerical normalizers must also be preserved exactly in approximation, let $w_{li}=e^{a_{li}}/(1+e^{a_{li}})$. Write $E^{\rm cent}_{k,d-1}$ for grouped tails of centered logits $A_l H$ at width $d-1$. For $d\ge1$, construct rank-$(d-1)$ SVD approximations $C_G$ of the centered stacks (right projection by $H$ cannot increase error or rank). Add the per-row shift $a_{li}-\log\sum_j e^{C_{lij}}$; this adds at most one common feature direction $\mathbf1$. The result has width $d$, same old normalizer and old distribution equal to softmax of $C_l$. Augmented JS equals $w_{li}$ times old-only JS, since reference and total old masses are unchanged. Hence the constrained optimum $J^{\rm fixZ}_{k,d}\le (E^{\rm cent}_{k,d-1})^2/8$, with the same lower bound using $E_{k,d}$. This one-feature correction avoids assuming arbitrary SVD preserves normalizers.
+
+\subsubsection{Strict group phase, saturation, and value observability}
+No single singular tail of the entire stacked matrix determines the group phase. Take four one-row layers with $n=2,d=1$ and stacks
+\[
+ A=(e_1,e_1,e_2,e_2),\qquad B=(e_1,e_2,(3/5,4/5),(-4/5,3/5)).
+\]
+Both column Gram matrices equal $2I$, so all global singular values coincide. One line of nonzero rows fits each width-one group; $A$ needs two channels and $B$ needs four. At $k=2$, $E_{2,1}(A)^2=0$, $E_{2,1}(B)^2=2/5$. The tail for two unit rows $u,v$ is $1-|u\cdot v|$, by diagonalizing their Gram. The optimum two-pair partition has dot magnitudes $4/5$ each. Other pairings cost at least this. Triple plus singleton has triple Gram $2I-vv^\top$, whose smaller eigenvalue is one; one-group cost is two. This is a strict phase at fixed token count and independent denominators.
+
+The positivity floor is indispensable even with exactly conserved numerical normalizers. Let $A_M=M\left(\begin{smallmatrix}1&-1\\1&-2\end{smallmatrix}\right)$, two one-row layers, one width-one channel. Its discarded squared singular value is $M^2(7-3\sqrt5)/2\to\infty$. Put $B_{M,j}=(\log(e^M+e^{-jM}-1),0)$, $j=1,2$, a rank-one stack for $M>0$. The old denominator $e^M+e^{-jM}$ is unchanged, and each augmented distribution converges to the first point mass. JS tends to zero by continuity on the closed simplex ($0\log0=0$). Thus no target-independent positive raw-tail lower bound exists. Without reference, raw shifts already destroy such bounds: a row $t\mathbf1$ is equivalent to zero.
+
+For fixed readout values $V_l^+\in\mathbb R^{(n+1)\times v}$ including reference, let $\alpha_l,\beta_l$ be the least and greatest singular gains of $r\mapsto r V_l^+$ on the zero-sum row subspace. Then
+\[
+ \alpha_l\|p-q\|_2\le\|(p-q)V_l^+\|_2\le\beta_l\|p-q\|_2.
+\]
+The positive lower gain is equivalent to affine independence of the $n+1$ values. If $\alpha_l=0$, a small zero-sum kernel perturbation of a positive distribution is invisible to its output. Constant values erase all logits. For $\alpha=\min_l\alpha_l>0$, the proof of Theorem~\ref{thm:group-js} gives
+\[
+ \inf\sum_{li}\|(p_{li}-q_{li})V_l^+\|^2
+ \ge \alpha^2\min\{\mu^2/4,\mu^2 E_{k,d}^2/[4(n+1)]\}.
+\]
+For $\beta=\max_l\beta_l$, integration of the softmax Jacobian and grouped SVD give upper $\beta^2 E_{k,d}^2/4$. These bounds are for fixed values; jointly optimizing replacement values may erase the geometry constraint.
+
+\subsubsection{Joint key-value latent sharing and incomplete observation}
+Consider per-group token features $F_G\in\mathbb R^{n\times d}$ for both keys and values. Layer logits are $Q_lF_G^\top$, raw old values $\widehat V_l=F_G W_l$ with layer-specific linear decoder $W_l$. The reference is kept fixed separately. To preserve anchored distributions and raw old values $V_l$, a group is feasible exactly when
+\[
+ \operatorname{rank}[A_{l_1}^\top\ \cdots\ A_{l_s}^\top\ V_{l_1}\ \cdots\ V_{l_s}]\le d .
+\]
+Indeed $F_G$'s column space must contain every listed column, and a basis of their joint span gives queries and decoders.
+
+If the demand is exact distributions plus outputs, let $R_l$ denote the target old probability block (reference column omitted). Feasibility is equivalent to the existence of a subspace $S_G\subseteq\mathbb R^n$ of dimension at most $d$ containing all columns of $A_l^\top$ such that columns of $R_lV_l$ lie in $R_l S_G$ for every layer. Necessity from latent factorization; sufficiency by basis choice and solving linear equations in the image. If all $R_l$ are injective this reduces to joint raw rank. If not, raw rank can overstate the needed width: take one layer, one probe with old logits $(1,0)$ and target old value $(0,1)^\top$. Raw joint rank is two; choose $F=(1,0)^\top$, query $1$ and decoder $W=R_{12}/R_{11}$, yielding $RFW=R_{12}=RV$ at width one with reference unchanged. Raw cache tensor or attention rank alone is not an output-only lower bound without observability.
+
+Exact grouped realization and Frobenius phase are complete here; JS/output comparison is calibrated rather than an exact JS optimum. Group assignments are fixed per layer, queries free on the finite set, no token-dependent gates, nonlinear decoders or additional history channels. The result does not solve arbitrary cache compression.
