@@ -738,4 +738,71 @@ ck(352+8*7872+106*25==65978)
 ck(Q(47*2**17,256)-1==24063)
 ck(Q(47*2**24,256)-1==3080191)
 
+# 9. Fixed-support mask: the mask is constant on the entire query-block
+# orientation cube, not a condition on an actual good event. Charge once.
+for depth in range(2,10):
+    infinity=depth+1
+    for a,b in product(range(infinity+1),repeat=2):
+        for big in (False,True):
+            for same in (False,True):
+                if same and a!=b: continue
+                hits=[]
+                for r in range(1,depth):
+                    # large tagged block: all comparisons abstain
+                    if big or same or min(a,b)<r:
+                        hits.append(0)
+                    elif a==r and b!=r:
+                        hits.append(1)
+                    elif b==r and a!=r:
+                        hits.append(-1)
+                    else:
+                        hits.append(0)
+                ck(sum(x!=0 for x in hits)<=1)
+                lower=(int(1<=a<depth)-int(same)
+                       -2*int(not same and b<depth)-int(big))
+                ck(sum(hits)>=lower)
+                if big:
+                    ck(not any(hits))
+for P in Ps4:
+    # Query label's block does not change under exchange, and its
+    # support tags are fixed by the endpoint sampler.
+    R=[1,257,4,19]
+    for Y0 in permutations(range(4)):
+        for mask in product(range(2),repeat=2):
+            Y=list(Y0)
+            for S,x in zip(P,mask):
+                if x:
+                    u,v=S
+                    Y[u],Y[v]=Y[v],Y[u]
+            for q in range(4):
+                B0=next(S for S in P if Y0.index(q) in S)
+                B1=next(S for S in P if Y.index(q) in S)
+                ck(B0==B1)
+                ck(sum(R[i] for i in B0)==sum(R[i] for i in B1))
+for m in (16,17,32,2048,32768):
+    zeta=Q(1,1024*m*m)+Q(12,2**16)
+    ck(zeta<=Q(49,262144))
+    ck(Q(45,128)-zeta-Q(1,1024*m*m)-Q(1,10)>Q(1,4))
+    for D in (2,4,8,2**16):
+        ck(Q(17,64)+Q(1,16*D)+2*zeta<=Q(19,64)+2*zeta)
+        for G in (2,17):
+            for h in (2,256):
+                for N0 in (2**16,2**48,2**90):
+                    n0=isqrt(N0)//(128*m*G)
+                    N=h*(n0//h)
+                    ck(12*G*G*N*N*1024*m*m<=N0)
+                    if n0>=2*h and N>=128:
+                        ck((512*m*G*N)**2>=N0)
+                    else:
+                        ck(N0<(128*m*G*(2*h+129))**2)
+                for real in (True,False):
+                    L0=(2**min(m//128,256)+1024*m) if real else 1024*m
+                    r,q=(101,32) if real else (116,49)
+                    nb=2**r*h**4*(2**16*G)*D**7*m**q*L0**3
+                    bound=(512*m*G*nb)**2
+                    r2,q2=(256,66) if real else (286,100)
+                    ck(bound<=2**r2*G**4*h**8*D**14*m**q2*L0**6)
+                    if D>=8:
+                        ck(2*2**8<=D**3)
+
 print(f"Phase 40 PASS: {checks:,} exact checks; good O={good_own}, good N2={good_n2}")
